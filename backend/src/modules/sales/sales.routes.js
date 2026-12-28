@@ -1,0 +1,16 @@
+'use strict';
+const express=require('express');
+const {authenticate}=require('../../middleware/authenticate');
+const {requirePermission}=require('../../middleware/authorize');
+const s=require('./sales.schemas');
+const service=require('./sales.service');
+const router=express.Router();
+const wrap=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
+router.use(authenticate);
+router.get('/clients',requirePermission('sales.read'),wrap(async(req,res)=>res.json({success:true,data:await service.listClients()})));
+router.post('/clients',requirePermission('sales.write'),wrap(async(req,res)=>res.status(201).json({success:true,data:await service.createClient(req.auth.userId,s.clientCreate.parse(req.body),req)})));
+router.patch('/clients/:id',requirePermission('sales.write'),wrap(async(req,res)=>res.json({success:true,data:await service.updateClient(req.auth.userId,s.id.parse(req.params.id),s.clientUpdate.parse(req.body),req)})));
+router.get('/orders',requirePermission('sales.read'),wrap(async(req,res)=>res.json({success:true,data:await service.listOrders()})));
+router.post('/orders',requirePermission('sales.write'),wrap(async(req,res)=>res.status(201).json({success:true,data:await service.createOrder(req.auth.userId,s.orderCreate.parse(req.body),req)})));
+router.patch('/orders/:id',requirePermission('sales.write'),wrap(async(req,res)=>res.json({success:true,data:await service.updateOrder(req.auth.userId,s.id.parse(req.params.id),s.orderUpdate.parse(req.body),req)})));
+module.exports=router;

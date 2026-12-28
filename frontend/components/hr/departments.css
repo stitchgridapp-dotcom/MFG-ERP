@@ -1,0 +1,501 @@
+/* =========================================================
+   DEPARTMENTS & DESIGNATIONS (DESKTOP & MOBILE REFERENCE)
+   ========================================================= */
+.dept-workspace,
+.dept-detail-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dept-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.dept-tab {
+  min-height: 38px;
+  padding: 0 18px;
+  border: 1px solid #dce6e1;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #243b35;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.dept-tab.is-active {
+  background: #075948;
+  border-color: #075948;
+  color: #ffffff;
+}
+
+.dept-primary-btn {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #075948;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+.dept-primary-btn:hover {
+  background: #054437;
+}
+
+.dept-desktop-card {
+  padding: 18px;
+  border: 1px solid #e4ece8;
+  border-radius: 16px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dept-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dept-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  width: min(340px, 100%);
+  padding: 0 14px;
+  border: 1px solid #e0eae5;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #5a7069;
+}
+
+.dept-search input {
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #152e2a;
+  font-size: 13.5px;
+}
+
+.dept-status-select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.dept-status-select-wrap select {
+  min-height: 40px;
+  padding: 0 34px 0 14px;
+  border: 1px solid #e0eae5;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #152e2a;
+  font-size: 13.5px;
+  font-weight: 500;
+  appearance: none;
+  cursor: pointer;
+}
+
+.dept-select-chevron {
+  position: absolute;
+  right: 11px;
+  color: #5a7069;
+  pointer-events: none;
+}
+
+.dept-table-wrap {
+  overflow-x: auto;
+}
+
+.dept-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.dept-table th {
+  text-align: left;
+  padding: 12px 14px;
+  background: #f4f9f6;
+  color: #365048;
+  font-size: 12.5px;
+  font-weight: 700;
+  border-bottom: 1px solid #e6efeb;
+}
+
+.dept-table th.is-center,
+.dept-table td.is-center {
+  text-align: center;
+}
+
+.dept-table th.is-right,
+.dept-table td.is-right {
+  text-align: right;
+}
+
+.dept-table td {
+  padding: 13px 14px;
+  border-bottom: 1px solid #eef4f1;
+  font-size: 13.5px;
+  color: #152e2a;
+  vertical-align: middle;
+}
+
+.dept-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.dept-code-cell {
+  font-family: var(--font-mono), monospace;
+  font-size: 12.5px;
+  color: #3b524b;
+}
+
+.dept-name-link {
+  color: #075948;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.dept-name-link:hover {
+  text-decoration: underline;
+}
+
+.dept-bold-cell {
+  font-weight: 600;
+}
+
+.dept-action-cell {
+  position: relative;
+}
+
+.dept-dots-btn {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #516862;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.dept-dots-btn:hover {
+  background: #f0f6f3;
+  color: #152e2a;
+}
+
+.dept-row-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 90;
+  min-width: 165px;
+  padding: 6px;
+  border: 1px solid #dce6e1;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 12px 30px rgba(10, 42, 32, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+}
+
+.dept-row-menu a,
+.dept-row-menu button {
+  border: 0;
+  background: transparent;
+  color: #152e2a;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 10px;
+  border-radius: 8px;
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dept-row-menu a:hover,
+.dept-row-menu button:hover {
+  background: #eef8f3;
+  color: #075948;
+}
+
+.dept-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #dff7ec;
+  color: #075948;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.dept-icon-box-lg {
+  width: 50px;
+  height: 50px;
+}
+
+.dept-empty {
+  padding: 28px 16px;
+  text-align: center;
+  color: #5b716a;
+  font-size: 13.5px;
+}
+
+.dept-checkbox-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #152e2a;
+}
+
+.dept-detail-breadcrumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #5b716a;
+}
+
+.dept-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #365048;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.dept-back-link:hover {
+  color: #075948;
+}
+
+.dept-detail-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid #e4ece8;
+  border-radius: 16px;
+  background: #ffffff;
+}
+
+.dept-detail-hero-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dept-detail-hero-title h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #152e2a;
+}
+
+.dept-detail-hero-copy p {
+  margin: 3px 0 0;
+  font-size: 13.5px;
+  color: #5b716a;
+}
+
+.dept-detail-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dept-detail-list-head h2 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 700;
+  color: #152e2a;
+}
+
+.dept-detail-list-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dept-emp-cell-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #152e2a;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.dept-emp-cell-link:hover {
+  color: #075948;
+}
+
+.dt-avatar-sm {
+  width: 32px;
+  height: 32px;
+  font-size: 12px;
+}
+
+.dept-mobile-only {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .dept-desktop-only {
+    display: none !important;
+  }
+  .dept-mobile-only {
+    display: block;
+  }
+  .dept-tabs {
+    gap: 8px;
+  }
+  .dept-tab {
+    padding: 0 14px;
+    font-size: 12.5px;
+  }
+  .dept-mobile-only .dept-primary-btn {
+    width: 100%;
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .dept-desktop-card {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .dept-search {
+    width: 100%;
+    background: #ffffff;
+  }
+  .dept-mobile-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .dept-mobile-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 14px;
+    border: 1px solid #e4ece8;
+    border-radius: 14px;
+    background: #ffffff;
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  .dept-mobile-card-copy {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .dept-mobile-card-copy strong {
+    font-size: 15px;
+    font-weight: 700;
+    color: #152e2a;
+  }
+  .dept-mobile-card-counts {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: #5b716a;
+  }
+  .dept-mobile-card-counts span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .dept-count-sep {
+    color: #c2d0ca;
+  }
+  .dept-mobile-chevron {
+    color: #7c918b;
+    flex-shrink: 0;
+  }
+  .dept-detail-hero {
+    padding: 14px;
+  }
+  .dept-detail-hero-title h1 {
+    font-size: 17.5px;
+  }
+  .dept-detail-list-controls .dept-primary-btn.dept-mobile-only {
+    display: inline-flex;
+    width: auto;
+    min-height: 38px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+  .dept-emp-mobile-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid #e4ece8;
+    border-radius: 14px;
+    background: #ffffff;
+  }
+  .dept-emp-mobile-main {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+    flex: 1;
+    text-decoration: none;
+    color: inherit;
+  }
+  .dept-emp-mobile-main span:last-child {
+    font-size: 12.5px;
+    color: #5b716a;
+  }
+  .dept-emp-mobile-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  /* Keep the mobile department list compact; desktop layout stays unchanged. */
+  .hr-page-header-mobile-hidden,
+  .dept-tabs,
+  .dept-workspace > .dept-desktop-card .dept-search {
+    display: none !important;
+  }
+
+  .dept-designations-count,
+  .dept-count-sep {
+    display: none !important;
+  }
+}

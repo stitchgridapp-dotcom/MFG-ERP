@@ -1,0 +1,607 @@
+/* =========================================================
+   RECRUITMENT & HIRING (DESKTOP & MOBILE REFERENCE)
+   ========================================================= */
+.rec-workspace,
+.rec-detail-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rec-primary-btn {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #075948;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+.rec-primary-btn:hover {
+  background: #054437;
+}
+
+.rec-outline-btn {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid #d5e2dc;
+  border-radius: 11px;
+  background: #ffffff;
+  color: #152e2a;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.rec-outline-btn:hover {
+  background: #f4f9f6;
+}
+
+.rec-danger-btn {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid #efc0c0;
+  border-radius: 11px;
+  background: #ffffff;
+  color: #b42318;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.rec-danger-btn:hover {
+  background: #fef3f2;
+}
+
+.rec-view-btn {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: #dff7ec;
+  color: #075948;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.rec-view-btn:hover {
+  background: #c7f0de;
+}
+
+.rec-card {
+  padding: 18px;
+  border: 1px solid #e4ece8;
+  border-radius: 16px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rec-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rec-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  width: min(360px, 100%);
+  padding: 0 14px;
+  border: 1px solid #e0eae5;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #5a7069;
+}
+
+.rec-search input {
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #152e2a;
+  font-size: 13.5px;
+}
+
+.rec-filters-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.rec-select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.rec-select-wrap select {
+  min-height: 40px;
+  padding: 0 34px 0 14px;
+  border: 1px solid #e0eae5;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #152e2a;
+  font-size: 13px;
+  font-weight: 500;
+  appearance: none;
+  cursor: pointer;
+}
+
+.rec-select-chevron {
+  position: absolute;
+  right: 11px;
+  color: #5a7069;
+  pointer-events: none;
+}
+
+.rec-table-wrap {
+  overflow-x: auto;
+}
+
+.rec-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.rec-table th {
+  text-align: left;
+  padding: 12px 14px;
+  background: #f4f9f6;
+  color: #365048;
+  font-size: 12.5px;
+  font-weight: 700;
+  border-bottom: 1px solid #e6efeb;
+  white-space: nowrap;
+}
+
+.rec-table td {
+  padding: 13px 14px;
+  border-bottom: 1px solid #eef4f1;
+  font-size: 13.5px;
+  color: #152e2a;
+  vertical-align: middle;
+}
+
+.rec-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.rec-table th.is-center,
+.rec-table td.is-center {
+  text-align: center;
+}
+
+.rec-table th.is-right,
+.rec-table td.is-right {
+  text-align: right;
+}
+
+.rec-code {
+  font-family: var(--font-mono), monospace;
+  font-size: 12.5px;
+  color: #3b524b;
+}
+
+.rec-status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rec-status-open,
+.rec-status-shortlisted,
+.rec-status-hired {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.rec-status-paused,
+.rec-status-interview,
+.rec-status-offered {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.rec-status-closed,
+.rec-status-rejected {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.rec-status-applied,
+.rec-status-selected {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+/* Job Detail Header & KPI Strip */
+.rec-detail-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.rec-detail-title-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.rec-back-circle {
+  width: 36px;
+  height: 36px;
+  border: 1px solid #dce6e1;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #152e2a;
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.rec-detail-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.rec-detail-title-row h1 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+  color: #152e2a;
+}
+
+.rec-detail-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #5b716a;
+}
+
+.rec-detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rec-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.rec-kpi-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid #e4ece8;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.rec-kpi-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #e2f8ef;
+  color: #075948;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.rec-kpi-copy span {
+  display: block;
+  font-size: 12px;
+  color: #5b716a;
+}
+
+.rec-kpi-copy strong {
+  display: block;
+  font-size: 19px;
+  font-weight: 700;
+  color: #152e2a;
+}
+
+.rec-tabs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.rec-tab {
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid #dce6e1;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #243b35;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+.rec-tab.is-active {
+  background: #075948;
+  border-color: #075948;
+  color: #ffffff;
+}
+
+.rec-cand-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  color: #152e2a;
+  text-decoration: none;
+}
+
+.rec-cand-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+}
+
+.rec-overview-card {
+  padding: 18px;
+  border: 1px solid #e4ece8;
+  border-radius: 16px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rec-overview-block h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #152e2a;
+}
+
+.rec-overview-block p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #3f554f;
+  white-space: pre-wrap;
+}
+
+.rec-req-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13.5px;
+  color: #3f554f;
+}
+
+.rec-overview-footer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #edf2ef;
+}
+
+.rec-overview-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rec-overview-meta span {
+  display: block;
+  font-size: 12px;
+  color: #5b716a;
+}
+
+.rec-overview-meta strong {
+  display: block;
+  font-size: 14px;
+  color: #152e2a;
+}
+
+.rec-sub-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rec-sub-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #e6efeb;
+  border-radius: 13px;
+  background: #fbfdfc;
+  flex-wrap: wrap;
+}
+
+.rec-sub-item-copy strong {
+  display: block;
+  font-size: 14px;
+  color: #152e2a;
+}
+
+.rec-sub-item-copy span {
+  display: block;
+  font-size: 12.5px;
+  color: #5b716a;
+  margin-top: 2px;
+}
+
+.rec-mobile-only {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .rec-desktop-only {
+    display: none !important;
+  }
+  .rec-mobile-only {
+    display: block;
+  }
+  .rec-mobile-only .rec-primary-btn {
+    width: 100%;
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .rec-card {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .rec-search {
+    width: 100%;
+    background: #ffffff;
+  }
+  .rec-filters-right {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .rec-select-wrap,
+  .rec-select-wrap select {
+    width: 100%;
+  }
+  .rec-mobile-jobs {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .rec-mobile-job-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid #e4ece8;
+    border-radius: 14px;
+    background: #ffffff;
+  }
+  .rec-job-icon-box {
+    width: 42px;
+    height: 42px;
+    border-radius: 11px;
+    background: #dff7ec;
+    color: #075948;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .rec-mobile-job-copy {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .rec-mobile-job-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .rec-mobile-job-head strong {
+    font-size: 14.5px;
+    color: #152e2a;
+  }
+  .rec-mobile-job-sub {
+    font-size: 12.5px;
+    color: #5b716a;
+  }
+  .rec-mobile-job-counts {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #3b524b;
+    margin-top: 2px;
+  }
+  .rec-mobile-job-counts span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .rec-detail-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .rec-detail-actions button {
+    padding: 0 8px;
+    font-size: 12.5px;
+  }
+  .rec-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .rec-kpi-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 11px;
+  }
+  .rec-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    gap: 6px;
+    overflow-x: auto;
+  }
+  .rec-tab {
+    padding: 0 11px;
+    font-size: 12px;
+    min-height: 34px;
+    white-space: nowrap;
+  }
+}

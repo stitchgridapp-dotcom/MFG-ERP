@@ -1,0 +1,14 @@
+'use strict';
+const {z}=require('zod');
+const id=z.string().uuid();
+const userCreate=z.object({email:z.string().trim().email().max(254).transform(v=>v.toLowerCase()),fullName:z.string().trim().min(2).max(120),phone:z.string().trim().max(30).optional().nullable(),initialPassword:z.string().min(14).max(128).regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).+$/),activateImmediately:z.boolean().default(false),roleIds:z.array(id).max(20).default([])}).strict();
+const userUpdate=z.object({fullName:z.string().trim().min(2).max(120).optional(),phone:z.string().trim().max(30).nullable().optional(),status:z.enum(['INVITED','ACTIVE','DISABLED']).optional()}).strict().refine(v=>Object.keys(v).length>0);
+const roleCreate=z.object({name:z.string().trim().min(2).max(80),description:z.string().trim().max(500).nullable().optional(),permissionCodes:z.array(z.string().trim().min(2).max(100)).max(100).default([])}).strict();
+const roleUpdate=z.object({name:z.string().trim().min(2).max(80).optional(),description:z.string().trim().max(500).nullable().optional()}).strict().refine(v=>Object.keys(v).length>0);
+const permissionUpdate=z.object({permissionCodes:z.array(z.string().trim().min(2).max(100)).max(100)}).strict();
+const roleAssignment=z.object({roleIds:z.array(id).max(20)}).strict();
+const departmentCreate=z.object({code:z.string().trim().min(2).max(40).regex(/^[A-Z0-9_]+$/),name:z.string().trim().min(2).max(100)}).strict();
+const departmentUpdate=z.object({name:z.string().trim().min(2).max(100).optional(),isActive:z.boolean().optional()}).strict().refine(v=>Object.keys(v).length>0);
+const employeeCreate=z.object({employeeCode:z.string().trim().min(2).max(40).regex(/^[A-Za-z0-9_-]+$/),fullName:z.string().trim().min(2).max(120),email:z.string().trim().email().max(254).optional().nullable(),phone:z.string().trim().max(30).optional().nullable(),designation:z.string().trim().max(100).optional().nullable(),departmentId:id,userId:id.optional().nullable(),reportsToId:id.optional().nullable(),joinDate:z.coerce.date().optional().nullable()}).strict();
+const employeeUpdate=z.object({fullName:z.string().trim().min(2).max(120).optional(),email:z.string().trim().email().max(254).nullable().optional(),phone:z.string().trim().max(30).nullable().optional(),designation:z.string().trim().max(100).nullable().optional(),departmentId:id.optional(),userId:id.nullable().optional(),reportsToId:id.nullable().optional(),joinDate:z.coerce.date().nullable().optional(),status:z.enum(['ACTIVE','ON_LEAVE','INACTIVE']).optional()}).strict().refine(v=>Object.keys(v).length>0);
+module.exports={id,userCreate,userUpdate,roleCreate,roleUpdate,permissionUpdate,roleAssignment,departmentCreate,departmentUpdate,employeeCreate,employeeUpdate};

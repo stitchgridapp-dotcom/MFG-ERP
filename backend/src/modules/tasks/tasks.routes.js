@@ -1,0 +1,13 @@
+'use strict';
+const express=require('express');
+const {authenticate}=require('../../middleware/authenticate');
+const {requirePermission}=require('../../middleware/authorize');
+const s=require('./tasks.schemas');
+const service=require('./tasks.service');
+const router=express.Router();
+const wrap=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
+router.use(authenticate);
+router.get('/',requirePermission('tasks.read'),wrap(async(req,res)=>res.json({success:true,data:await service.listTasks(req.auth)})));
+router.post('/',requirePermission('tasks.write'),wrap(async(req,res)=>res.status(201).json({success:true,data:await service.createTask(req.auth,s.createTask.parse(req.body),req)})));
+router.patch('/:id',requirePermission('tasks.write'),wrap(async(req,res)=>res.json({success:true,data:await service.updateTask(req.auth,s.id.parse(req.params.id),s.updateTask.parse(req.body),req)})));
+module.exports=router;

@@ -1,0 +1,13 @@
+'use strict';
+process.env.NODE_ENV='test';
+process.env.DATABASE_URL='postgresql://test:test@localhost:5432/test';
+process.env.JWT_ACCESS_SECRET='test-access-secret-with-at-least-32-characters';
+process.env.JWT_REFRESH_SECRET='test-refresh-secret-with-at-least-32-characters';
+const test=require('node:test');const assert=require('node:assert/strict');
+const {loginSchema,refreshSchema}=require('../src/modules/auth/auth.schemas');
+const {signAccessToken,verifyAccessToken}=require('../src/services/token.service');
+test('login rejects malformed email',()=>assert.equal(loginSchema.safeParse({email:'bad',password:'x'}).success,false));
+test('login rejects client-supplied company/tenant scope',()=>assert.equal(loginSchema.safeParse({email:'a@b.com',password:'x',tenantId:'attacker'}).success,false));
+test('login accepts valid credentials shape without tenant slug',()=>assert.equal(loginSchema.safeParse({email:'a@b.com',password:'x'}).success,true));
+test('refresh rejects extra fields',()=>assert.equal(refreshSchema.safeParse({refreshToken:'a'.repeat(30),userId:'other'}).success,false));
+test('access token is issuer/audience scoped and typed',()=>{const token=signAccessToken({sub:'u1',sid:'s1',type:'access'});const c=verifyAccessToken(token);assert.equal(c.sub,'u1');assert.equal(c.type,'access');assert.equal(c.sid,'s1');assert.equal(c.tenantId,undefined);});

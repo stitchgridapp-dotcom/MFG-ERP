@@ -1,0 +1,4 @@
+'use strict';
+const {randomUUID}=require('node:crypto');
+function requestContext(req,res,next){req.requestId=req.headers['x-request-id']||randomUUID();res.setHeader('x-request-id',req.requestId);next();}
+module.exports={requestContext};

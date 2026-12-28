@@ -1,0 +1,10 @@
+'use strict';
+const {z}=require('zod');
+const id=z.string().uuid();
+const clientFields={name:z.string().trim().min(2).max(160),contactPerson:z.string().trim().max(120).nullable().optional(),email:z.string().trim().email().max(254).nullable().optional(),phone:z.string().trim().max(30).nullable().optional(),billingAddress:z.string().trim().max(1000).nullable().optional(),shippingAddress:z.string().trim().max(1000).nullable().optional(),notes:z.string().trim().max(4000).nullable().optional()};
+const clientCreate=z.object(clientFields).strict();
+const clientUpdate=z.object(clientFields).partial().strict().refine(v=>Object.keys(v).length>0);
+const item=z.object({description:z.string().trim().min(2).max(500),sku:z.string().trim().max(80).optional().nullable(),quantity:z.number().int().positive().max(10000000),unit:z.string().trim().min(1).max(20).default('pcs'),unitPrice:z.number().nonnegative().max(1000000000).optional().nullable(),lineTotal:z.number().nonnegative().max(1000000000).optional().nullable()}).strict();
+const orderCreate=z.object({orderNumber:z.string().trim().min(2).max(60),clientId:id,title:z.string().trim().min(2).max(200),quantity:z.number().int().positive().max(10000000),amount:z.number().nonnegative().max(1000000000).optional().nullable(),currency:z.string().trim().length(3).default('INR'),deliveryAddress:z.string().trim().max(1000).optional().nullable(),expectedDelivery:z.coerce.date().optional().nullable(),items:z.array(item).min(1).max(200)}).strict();
+const orderUpdate=z.object({title:z.string().trim().min(2).max(200).optional(),quantity:z.number().int().positive().max(10000000).optional(),amount:z.number().nonnegative().max(1000000000).nullable().optional(),deliveryAddress:z.string().trim().max(1000).nullable().optional(),expectedDelivery:z.coerce.date().nullable().optional()}).strict().refine(v=>Object.keys(v).length>0);
+module.exports={id,clientCreate,clientUpdate,orderCreate,orderUpdate};
