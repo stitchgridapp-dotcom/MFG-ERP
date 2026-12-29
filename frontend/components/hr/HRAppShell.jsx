@@ -181,33 +181,17 @@ export default function HRAppShell({ children, title, subtitle, actions = null, 
 
       {/* Mobile Bottom Navigation */}
       <nav aria-label="Mobile navigation" className="hr-mobile-bottom-nav">
-        {isAccountPage ? (
-          ACCOUNT_MOBILE_TABS.map(({ href, label, icon: Icon }) => {
-            const active = isNavActive(href);
-            return (
-              <Link key={href} href={href} className={`hr-bottom-tab ${active ? "hr-bottom-tab-active" : ""}`}>
-                <span className="hr-bottom-pill">
-                  <Icon size={19} />
-                </span>
-                <span>{label}</span>
-              </Link>
-            );
-          })
-        ) : (
-          <>
-            {MOBILE_BOTTOM_TABS.map(({ href, label, icon: Icon }) => {
-              const active = isNavActive(href);
-              return (
-                <Link key={href} href={href} className={`hr-bottom-tab ${active ? "hr-bottom-tab-active" : ""}`}>
-                  <span className="hr-bottom-pill">
-                    <Icon size={19} />
-                  </span>
-                  <span>{label}</span>
-                </Link>
-              );
-            })}
-          </>
-        )}
+        {MOBILE_BOTTOM_TABS.map(({ href, label, icon: Icon }) => {
+          const active = isNavActive(href);
+          return (
+            <Link key={href} href={href} className={`hr-bottom-tab ${active ? "hr-bottom-tab-active" : ""}`}>
+              <span className="hr-bottom-pill">
+                <Icon size={19} />
+              </span>
+              <span>{label}</span>
+            </Link>
+          );
+        })}
       </nav>
 
       {/* Modals (Search / Profile / More Modules) */}
