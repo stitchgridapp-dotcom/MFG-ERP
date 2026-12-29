@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Filter, Plus, UserPlus, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Eye, Filter, MoreVertical, Plus, RotateCcw, Trash2, UserPlus, UserRoundX, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
 import HRAppShell from "@/components/hr/HRAppShell";
 import {
   DataTable,
@@ -13,6 +15,15 @@ import {
 } from "@/components/hr/HrPrimitives";
 
 export default function EmployeesDirectoryPage() {
+  const router = useRouter();
+  const { user, hasPermission } = useAuth();
+  const canPermanentDelete =
+    hasPermission("*") ||
+    hasPermission("hr.employees.delete") ||
+    (user?.roles || []).includes("OWNER") ||
+    (user?.roles || []).includes("ADMIN");
+
+  const [openMenuId, setOpenMenuId] = useState(null);
   const [rows, setRows] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [search, setSearch] = useState("");
@@ -25,6 +36,13 @@ export default function EmployeesDirectoryPage() {
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const [statusModalEmp, setStatusModalEmp] = useState(null);
+  const [deleteModalEmp, setDeleteModalEmp] = useState(null);
+  const [confirmCode, setConfirmCode] = useState("");
+  const [confirmName, setConfirmName] = useState("");
+  const [actionBusy, setActionBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -58,6 +76,75 @@ export default function EmployeesDirectoryPage() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    function handleOutsideClick() {
+      setOpenMenuId(null);
+    }
+    function handleKeyDown(e) {
+      if (e.key === "Escape") {
+        setOpenMenuId(null);
+        setStatusModalEmp(null);
+        setDeleteModalEmp(null);
+      }
+    }
+    document.addEventListener("click", handleOutsideClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("click", handleOutsideClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
+  async function handleStatusAction() {
+    if (!statusModalEmp) return;
+    const isInactive = statusModalEmp.status === "INACTIVE";
+    setActionBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await apiFetch(`/hr/employees/${statusModalEmp.id}/${isInactive ? "reactivate" : "deactivate"}`, {
+        method: "POST"
+      });
+      setNotice(
+        isInactive
+          ? `${statusModalEmp.fullName} (${statusModalEmp.employeeCode}) reactivated.`
+          : `${statusModalEmp.fullName} (${statusModalEmp.employeeCode}) deactivated and login access revoked.`
+      );
+      setStatusModalEmp(null);
+      await load();
+    } catch (err) {
+      setError(err.message || "Unable to update employee status.");
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  async function handlePermanentDelete(e) {
+    e.preventDefault();
+    if (!deleteModalEmp) return;
+    setActionBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await apiFetch(`/hr/employees/${deleteModalEmp.id}`, {
+        method: "DELETE",
+        body: JSON.stringify({
+          confirmEmployeeCode: confirmCode.trim(),
+          confirmFullName: confirmName.trim()
+        })
+      });
+      setNotice(res?.message || `${deleteModalEmp.employeeCode} permanently deleted.`);
+      setDeleteModalEmp(null);
+      setConfirmCode("");
+      setConfirmName("");
+      await load();
+    } catch (err) {
+      setError(err.message || "Unable to permanently delete employee.");
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
   function handleSort(colKey) {
     if (sortBy === colKey) {
       setSortOrder((o) => (o === "asc" ? "desc" : "asc"));
@@ -66,6 +153,73 @@ export default function EmployeesDirectoryPage() {
       setSortOrder("asc");
     }
     setPage(1);
+  }
+
+  function renderEmployeeMenu(employee, mobile = false) {
+    const employeeHref = `/hr/employees/${employee.id}`;
+    const isInactive = employee.status === "INACTIVE";
+    return (
+      <div
+        className={`hr-employee-actions-menu-wrap ${mobile ? "is-mobile" : "is-desktop"}`}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <button
+          type="button"
+          className="hr-employee-menu-trigger"
+          aria-label={`Actions for ${employee.fullName || "employee"}`}
+          aria-expanded={openMenuId === employee.id}
+          onClick={(event) => {
+            event.stopPropagation();
+            setOpenMenuId((current) => (current === employee.id ? null : employee.id));
+          }}
+        >
+          <MoreVertical size={20} />
+        </button>
+        {openMenuId === employee.id && (
+          <div
+            className="hr-employee-actions-popover"
+            role="menu"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <Link
+              href={mobile ? employeeHref : `${employeeHref}/edit`}
+              role="menuitem"
+              onClick={() => setOpenMenuId(null)}
+            >
+              {mobile ? <Eye size={17} /> : <UserPlus size={17} />}
+              <span>{mobile ? "View Employee" : "Edit Employee"}</span>
+            </Link>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpenMenuId(null);
+                setStatusModalEmp(employee);
+              }}
+            >
+              {isInactive ? <RotateCcw size={17} /> : <UserRoundX size={17} />}
+              <span>{isInactive ? "Reactivate Employee" : "Deactivate Employee"}</span>
+            </button>
+            {canPermanentDelete && (
+              <button
+                type="button"
+                className="is-danger"
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenuId(null);
+                  setConfirmCode("");
+                  setConfirmName("");
+                  setDeleteModalEmp(employee);
+                }}
+              >
+                <Trash2 size={17} />
+                <span>Permanently Delete</span>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    );
   }
 
   const columns = [
@@ -120,9 +274,10 @@ export default function EmployeesDirectoryPage() {
       label: "Actions",
       align: "right",
       render: (r) => (
-        <Link href={`/hr/employees/${r.id}`} className="hr-btn-secondary hr-btn-sm">
-          View
-        </Link>
+        <div className="hr-employee-desktop-actions">
+          <Link href={`/hr/employees/${r.id}`} className="hr-btn-secondary hr-btn-sm">View</Link>
+          {renderEmployeeMenu(r)}
+        </div>
       )
     }
   ];
@@ -149,6 +304,22 @@ export default function EmployeesDirectoryPage() {
       )}
     >
       <ErrorBanner message={error} onRetry={load} />
+      {notice && (
+        <div
+          style={{
+            padding: "10px 14px",
+            borderRadius: "12px",
+            border: "1px solid #a7e4cb",
+            background: "#e7faf2",
+            color: "#075948",
+            fontSize: "13px",
+            fontWeight: 600,
+            marginBottom: "12px"
+          }}
+        >
+          {notice}
+        </div>
+      )}
 
       <section className="hr-panel">
         <div className="hr-filter-bar hr-employee-filter-bar">
@@ -246,7 +417,19 @@ export default function EmployeesDirectoryPage() {
               const department = employee.department?.name || "—";
               const designation = employee.designationRef?.title || employee.designation || "—";
               return (
-                <article className="hr-employee-mobile-card">
+                <article
+                  className="hr-employee-mobile-card"
+                  role="link"
+                  tabIndex={0}
+                  aria-label={`View employee ${employee.fullName || "profile"}`}
+                  onClick={() => router.push(`/hr/employees/${employee.id}`)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      router.push(`/hr/employees/${employee.id}`);
+                    }
+                  }}
+                >
                   <div className="hr-employee-mobile-avatar">{initials}</div>
                   <div className="hr-employee-mobile-main">
                     <span className="hr-employee-mobile-id">{employee.employeeCode || "—"}</span>
@@ -257,12 +440,7 @@ export default function EmployeesDirectoryPage() {
                       <span>{designation}</span>
                     </div>
                   </div>
-                  <div className="hr-employee-mobile-actions">
-                    <StatusBadge status={employee.status} />
-                    <Link href={`/hr/employees/${employee.id}`} className="hr-btn-secondary hr-btn-sm">
-                      View
-                    </Link>
-                  </div>
+                  {renderEmployeeMenu(employee, true)}
                 </article>
               );
             }}
@@ -270,6 +448,96 @@ export default function EmployeesDirectoryPage() {
         )}
 
       </section>
+
+      {/* Deactivate / Reactivate Confirmation Modal */}
+      {statusModalEmp && (
+        <div className="hr-modal-backdrop" onClick={() => !actionBusy && setStatusModalEmp(null)}>
+          <div className="hr-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <div className="hr-modal-header">
+              <h2>{statusModalEmp.status === "INACTIVE" ? "Reactivate Employee" : "Deactivate Employee"}</h2>
+              <button type="button" className="hr-tool-btn" onClick={() => setStatusModalEmp(null)} aria-label="Close">
+                <X size={18} />
+              </button>
+            </div>
+            <p style={{ margin: "0 0 14px", fontSize: "13.5px", color: "var(--hr-text-secondary)", lineHeight: 1.5 }}>
+              {statusModalEmp.status === "INACTIVE"
+                ? `Restore ${statusModalEmp.fullName} (${statusModalEmp.employeeCode}) to ACTIVE status and re-enable their login access?`
+                : `Deactivate ${statusModalEmp.fullName} (${statusModalEmp.employeeCode})? Their login access and active sessions will be revoked immediately, while salary history, documents, and audit records remain preserved.`}
+            </p>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+              <button type="button" className="hr-btn-secondary" disabled={actionBusy} onClick={() => setStatusModalEmp(null)}>
+                Cancel
+              </button>
+              <button type="button" className="hr-btn-primary" disabled={actionBusy} onClick={handleStatusAction}>
+                {actionBusy
+                  ? "Updating..."
+                  : statusModalEmp.status === "INACTIVE"
+                  ? "Confirm Reactivate"
+                  : "Confirm Deactivate"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Permanent Delete Confirmation Modal (Owner / Authorized Admin Only) */}
+      {deleteModalEmp && (
+        <div className="hr-modal-backdrop" onClick={() => !actionBusy && setDeleteModalEmp(null)}>
+          <div className="hr-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <div className="hr-modal-header">
+              <h2 style={{ color: "#b42318" }}>Permanently Delete Employee</h2>
+              <button type="button" className="hr-tool-btn" onClick={() => setDeleteModalEmp(null)} aria-label="Close">
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handlePermanentDelete} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              <p style={{ margin: 0, fontSize: "13px", color: "var(--hr-text-secondary)", lineHeight: 1.5 }}>
+                This action is irreversible and is blocked automatically if payroll, documents, leaves, or transaction records depend on{" "}
+                <strong>{deleteModalEmp.fullName}</strong> ({deleteModalEmp.employeeCode}). Type the exact Employee ID and Full Name to confirm.
+              </p>
+              <label style={{ display: "flex", flexDirection: "column", gap: "5px", fontSize: "12.5px", fontWeight: 600 }}>
+                <span>Employee ID ({deleteModalEmp.employeeCode}) *</span>
+                <input
+                  type="text"
+                  className="hr-input"
+                  required
+                  placeholder={deleteModalEmp.employeeCode}
+                  value={confirmCode}
+                  onChange={(e) => setConfirmCode(e.target.value)}
+                />
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: "5px", fontSize: "12.5px", fontWeight: 600 }}>
+                <span>Full Name ({deleteModalEmp.fullName}) *</span>
+                <input
+                  type="text"
+                  className="hr-input"
+                  required
+                  placeholder={deleteModalEmp.fullName}
+                  value={confirmName}
+                  onChange={(e) => setConfirmName(e.target.value)}
+                />
+              </label>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "4px" }}>
+                <button type="button" className="hr-btn-secondary" disabled={actionBusy} onClick={() => setDeleteModalEmp(null)}>
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="hr-btn-primary"
+                  style={{ background: "#b42318" }}
+                  disabled={
+                    actionBusy ||
+                    confirmCode.trim().toUpperCase() !== String(deleteModalEmp.employeeCode || "").trim().toUpperCase() ||
+                    confirmName.trim().toLowerCase() !== String(deleteModalEmp.fullName || "").trim().toLowerCase()
+                  }
+                >
+                  {actionBusy ? "Deleting..." : "Permanently Delete"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
     </HRAppShell>
   );

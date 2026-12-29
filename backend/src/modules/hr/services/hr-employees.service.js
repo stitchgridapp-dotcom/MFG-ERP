@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const bcrypt = require('bcrypt');
 const { prisma } = require('../../../config/prisma');
 const { env } = require('../../../config/env');
+const { supabaseAdmin } = require('../../../config/supabase');
 const { createInvitation, revokeInvitation } = require('../../auth/auth-actions.service');
 const {
   audit,
@@ -473,6 +474,259 @@ async function revokeEmployeeInvitation(auth, employeeId) {
   return { message: 'Invitation revoked.', ...res };
 }
 
+async function deactivateEmployee(auth, employeeId, req) {
+  const result = await prisma.$transaction(async (tx) => {
+    const emp = await tx.employee.findUnique({
+      where: { id: employeeId },
+      include: {
+        department: { select: { name: true } },
+        user: { select: { id: true, status: true, supabaseAuthId: true } }
+      }
+    });
+    if (!emp) throw fail('Employee not found.', 404);
+    if (emp.status === 'INACTIVE') throw fail('Employee is already inactive.', 409);
+
+    const updated = await tx.employee.update({
+      where: { id: employeeId },
+      data: { status: 'INACTIVE' },
+      include: { department: true, designationRef: true }
+    });
+
+    if (emp.userId) {
+      await tx.user.update({
+        where: { id: emp.userId },
+        data: { status: 'DISABLED' }
+      });
+      await tx.refreshSession.updateMany({
+        where: { userId: emp.userId, revokedAt: null },
+        data: { revokedAt: new Date() }
+      });
+      await tx.authActionToken.updateMany({
+        where: { userId: emp.userId, usedAt: null },
+        data: { usedAt: new Date() }
+      });
+    }
+
+    await tx.employeeEmploymentHistory.create({
+      data: {
+        employeeId,
+        eventType: 'DEACTIVATED',
+        departmentName: emp.department?.name || null,
+        designation: emp.designation || null,
+        effectiveDate: new Date(),
+        notes: 'Employee deactivated and login access revoked',
+        recordedById: auth.userId
+      }
+    });
+
+    await audit(
+      tx,
+      auth.userId,
+      'UPDATE',
+      'Employee',
+      employeeId,
+      { status: emp.status, userStatus: emp.user?.status || null },
+      { event: 'DEACTIVATE', status: 'INACTIVE', userStatus: emp.userId ? 'DISABLED' : null },
+      req
+    );
+
+    return { updated, supabaseAuthId: emp.user?.supabaseAuthId || null };
+  });
+
+  if (result.supabaseAuthId && supabaseAdmin) {
+    await supabaseAdmin.auth.admin
+      .updateUserById(result.supabaseAuthId, { ban_duration: '876000h' })
+      .catch(() => {});
+  }
+
+  return clean(result.updated);
+}
+
+async function reactivateEmployee(auth, employeeId, req) {
+  const result = await prisma.$transaction(async (tx) => {
+    const emp = await tx.employee.findUnique({
+      where: { id: employeeId },
+      include: {
+        department: { select: { name: true } },
+        user: { select: { id: true, status: true, supabaseAuthId: true } }
+      }
+    });
+    if (!emp) throw fail('Employee not found.', 404);
+    if (emp.status === 'ACTIVE') throw fail('Employee is already active.', 409);
+
+    const updated = await tx.employee.update({
+      where: { id: employeeId },
+      data: { status: 'ACTIVE' },
+      include: { department: true, designationRef: true }
+    });
+
+    if (emp.userId && emp.user?.status === 'DISABLED') {
+      await tx.user.update({
+        where: { id: emp.userId },
+        data: { status: 'ACTIVE' }
+      });
+    }
+
+    await tx.employeeEmploymentHistory.create({
+      data: {
+        employeeId,
+        eventType: 'REACTIVATED',
+        departmentName: emp.department?.name || null,
+        designation: emp.designation || null,
+        effectiveDate: new Date(),
+        notes: 'Employee reactivated',
+        recordedById: auth.userId
+      }
+    });
+
+    await audit(
+      tx,
+      auth.userId,
+      'UPDATE',
+      'Employee',
+      employeeId,
+      { status: emp.status, userStatus: emp.user?.status || null },
+      { event: 'REACTIVATE', status: 'ACTIVE', userStatus: emp.userId ? 'ACTIVE' : null },
+      req
+    );
+
+    return { updated, supabaseAuthId: emp.user?.supabaseAuthId || null };
+  });
+
+  if (result.supabaseAuthId && supabaseAdmin) {
+    await supabaseAdmin.auth.admin
+      .updateUserById(result.supabaseAuthId, { ban_duration: 'none' })
+      .catch(() => {});
+  }
+
+  return clean(result.updated);
+}
+
+function canPermanentlyDeleteEmployee(auth) {
+  const roles = auth?.roles || [];
+  const perms = auth?.permissions || [];
+  return (
+    perms.includes('*') ||
+    perms.includes('hr.employees.delete') ||
+    roles.includes('OWNER') ||
+    roles.includes('ADMIN')
+  );
+}
+
+async function permanentlyDeleteEmployee(auth, employeeId, input = {}, req) {
+  if (!canPermanentlyDeleteEmployee(auth)) {
+    throw fail('Only the Owner or authorized administrators can permanently delete an employee.', 403);
+  }
+
+  const emp = await prisma.employee.findUnique({
+    where: { id: employeeId },
+    include: {
+      user: { select: { id: true, email: true, supabaseAuthId: true } },
+      _count: {
+        select: {
+          payroll: true,
+          payrollRecords: true,
+          payslips: true,
+          salaryAssignments: true,
+          documents: true,
+          leaveRequests: true,
+          leaveTransactions: true,
+          productionRecords: true,
+          inspections: true,
+          karigarAssignments: true,
+          dailyReports: true,
+          performanceReviews: true,
+          reviewedPerformance: true,
+          performanceGoals: true,
+          trainingRecords: true,
+          warnings: true,
+          rewards: true,
+          feedbacks: true,
+          resignations: true,
+          exitHistory: true,
+          directReports: true
+        }
+      }
+    }
+  });
+
+  if (!emp) throw fail('Employee not found.', 404);
+
+  const confirmCode = String(input.confirmEmployeeCode || '').trim().toUpperCase();
+  const confirmName = String(input.confirmFullName || '').trim().toLowerCase();
+  if (
+    confirmCode !== String(emp.employeeCode || '').trim().toUpperCase() ||
+    confirmName !== String(emp.fullName || '').trim().toLowerCase()
+  ) {
+    throw fail('Confirmation failed: Employee ID and Full Name must match exactly.', 422);
+  }
+
+  const c = emp._count;
+  const blockers = [];
+  const payrollCount = c.payroll + c.payrollRecords + c.payslips + c.salaryAssignments;
+  if (payrollCount > 0) blockers.push(`Payroll/Salary (${payrollCount})`);
+  if (c.documents > 0) blockers.push(`Documents (${c.documents})`);
+  if (c.leaveRequests + c.leaveTransactions > 0) {
+    blockers.push(`Leave Records (${c.leaveRequests + c.leaveTransactions})`);
+  }
+  if (c.productionRecords + c.inspections + c.karigarAssignments > 0) {
+    blockers.push(`Production/Orders (${c.productionRecords + c.inspections + c.karigarAssignments})`);
+  }
+  if (c.dailyReports > 0) blockers.push(`Daily Reports (${c.dailyReports})`);
+  const perfCount =
+    c.performanceReviews +
+    c.reviewedPerformance +
+    c.performanceGoals +
+    c.trainingRecords +
+    c.warnings +
+    c.rewards +
+    c.feedbacks;
+  if (perfCount > 0) blockers.push(`Performance/Records (${perfCount})`);
+  if (c.resignations + c.exitHistory > 0) blockers.push(`Exit Records (${c.resignations + c.exitHistory})`);
+  if (c.directReports > 0) blockers.push(`Direct Reports (${c.directReports})`);
+
+  if (blockers.length > 0) {
+    throw fail(
+      `Cannot permanently delete ${emp.employeeCode}: dependent records exist in ${blockers.join(', ')}. Deactivate the employee instead to preserve historical records.`,
+      409
+    );
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await audit(
+      tx,
+      auth.userId,
+      'DELETE',
+      'Employee',
+      emp.id,
+      { event: 'PERMANENT_DELETE', employeeCode: emp.employeeCode, fullName: emp.fullName, email: emp.email, departmentId: emp.departmentId },
+      null,
+      req
+    );
+
+    await tx.employee.delete({ where: { id: employeeId } });
+
+    if (emp.userId) {
+      await tx.user.update({
+        where: { id: emp.userId },
+        data: { status: 'DISABLED' }
+      });
+      await tx.refreshSession.updateMany({
+        where: { userId: emp.userId, revokedAt: null },
+        data: { revokedAt: new Date() }
+      });
+    }
+  });
+
+  if (emp.user?.supabaseAuthId && supabaseAdmin) {
+    await supabaseAdmin.auth.admin
+      .updateUserById(emp.user.supabaseAuthId, { ban_duration: '876000h' })
+      .catch(() => {});
+  }
+
+  return { message: `Employee ${emp.employeeCode} permanently deleted.` };
+}
+
 module.exports = {
   listEmployees,
   getEmployeeProfile,
@@ -481,5 +735,8 @@ module.exports = {
   getWorkHistory,
   sendEmployeeInvitation,
   getEmployeeInvitationStatus,
-  revokeEmployeeInvitation
+  revokeEmployeeInvitation,
+  deactivateEmployee,
+  reactivateEmployee,
+  permanentlyDeleteEmployee
 };

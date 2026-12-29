@@ -27,6 +27,9 @@ test('HR endpoints reject unauthenticated requests with 401', async () => {
     ['post', '/api/v1/hr/account/change-password'],
     ['get', '/api/v1/hr/employees/00000000-0000-4000-8000-000000000001/invitation'],
     ['post', '/api/v1/hr/employees/00000000-0000-4000-8000-000000000001/invitation/revoke'],
+    ['post', '/api/v1/hr/employees/00000000-0000-4000-8000-000000000001/deactivate'],
+    ['post', '/api/v1/hr/employees/00000000-0000-4000-8000-000000000001/reactivate'],
+    ['delete', '/api/v1/hr/employees/00000000-0000-4000-8000-000000000001'],
     ['get', '/api/v1/auth/me']
   ];
 

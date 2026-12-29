@@ -5304,3 +5304,108 @@ input {
   .dt-date-picker-popover { left: auto; right: 0; }
 }
 
+
+/* Employee directory action menus and full-card mobile navigation */
+.hr-employee-desktop-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.hr-employee-actions-menu-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.hr-employee-menu-trigger {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--hr-line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--hr-ink);
+  cursor: pointer;
+}
+.hr-employee-menu-trigger:hover,
+.hr-employee-menu-trigger[aria-expanded="true"] {
+  border-color: #9bd8c8;
+  background: #effaf6;
+  color: #075b4c;
+}
+.hr-employee-actions-popover {
+  position: absolute;
+  z-index: 100;
+  top: calc(100% + 7px);
+  right: 0;
+  width: 208px;
+  padding: 6px;
+  border: 1px solid var(--hr-line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(15, 35, 32, .16);
+}
+.hr-employee-actions-popover a,
+.hr-employee-actions-popover button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 39px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--hr-ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hr-employee-actions-popover a:hover,
+.hr-employee-actions-popover button:hover { background: #effaf6; }
+.hr-employee-actions-popover .is-danger { color: #c62828; }
+.hr-employee-actions-popover .is-danger:hover { background: #fff1f1; }
+@media (max-width: 767px) {
+  .hr-employee-mobile-card {
+    position: relative;
+    grid-template-columns: 58px minmax(0, 1fr) 28px;
+    padding-right: 12px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: border-color 150ms ease, background 150ms ease, transform 150ms ease;
+  }
+  .hr-employee-mobile-card:active {
+    border-color: #a6dfd0;
+    background: #f1fbf7;
+    transform: scale(.995);
+  }
+  .hr-employee-mobile-card:focus-visible {
+    outline: 3px solid #8bdcc5;
+    outline-offset: 2px;
+  }
+  .hr-employee-actions-menu-wrap.is-mobile {
+    align-self: start;
+    justify-self: end;
+    z-index: 2;
+  }
+  .hr-employee-actions-menu-wrap.is-mobile .hr-employee-menu-trigger {
+    width: 28px;
+    height: 32px;
+    border: 0;
+    background: transparent;
+  }
+  .hr-employee-actions-menu-wrap.is-mobile .hr-employee-actions-popover {
+    top: 34px;
+    right: 0;
+    width: 204px;
+  }
+}
+@media (max-width: 370px) {
+  .hr-employee-mobile-card { grid-template-columns: 46px minmax(0, 1fr) 26px; }
+}
+

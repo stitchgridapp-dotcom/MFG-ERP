@@ -42,13 +42,6 @@ const MOBILE_BOTTOM_TABS = [
   { href: "/hr/account", label: "Profile", icon: UserRound }
 ];
 
-const ACCOUNT_MOBILE_TABS = [
-  { href: "/hr/dashboard", label: "Home", icon: LayoutGrid },
-  { href: "/hr/employees", label: "Employees", icon: Users },
-  { href: "/hr/recruitment", label: "Recruitment", icon: UserCheck },
-  { href: "/hr/account", label: "Profile", icon: UserRound }
-];
-
 export default function HRAppShell({ children, title, subtitle, actions = null, hidePageHeader = false, mobileHidePageHeader = false, floatingAction = null }) {
   const pathname = usePathname();
   const router = useRouter();

@@ -62,6 +62,21 @@ router.post('/employees/:employeeId/invitation', requireAnyPermission('hr.employ
 router.post('/employees/:employeeId/invitation/revoke', requireAnyPermission('hr.employees.manage', 'users.manage'), wrap(async (req, res) => {
   res.json({ success: true, data: await employeesSvc.revokeEmployeeInvitation(req.auth, s.uuid.parse(req.params.employeeId)) });
 }));
+router.post('/employees/:employeeId/deactivate', requireAnyPermission('hr.employees.manage', 'hr.employees.update', 'employees.manage'), wrap(async (req, res) => {
+  res.json({ success: true, data: await employeesSvc.deactivateEmployee(req.auth, s.uuid.parse(req.params.employeeId), req) });
+}));
+router.post('/employees/:employeeId/reactivate', requireAnyPermission('hr.employees.manage', 'hr.employees.update', 'employees.manage'), wrap(async (req, res) => {
+  res.json({ success: true, data: await employeesSvc.reactivateEmployee(req.auth, s.uuid.parse(req.params.employeeId), req) });
+}));
+router.delete('/employees/:employeeId', requireAnyPermission('hr.employees.delete', '*'), wrap(async (req, res) => {
+  const body = z
+    .object({
+      confirmEmployeeCode: z.string().trim().min(1),
+      confirmFullName: z.string().trim().min(1)
+    })
+    .parse(req.body || {});
+  res.json({ success: true, data: await employeesSvc.permanentlyDeleteEmployee(req.auth, s.uuid.parse(req.params.employeeId), body, req) });
+}));
 
 // --- Departments & Designations ---
 router.get('/departments', requireAnyPermission('hr.departments.manage', 'hr.employees.view', 'hr.read'), wrap(async (req, res) => {
