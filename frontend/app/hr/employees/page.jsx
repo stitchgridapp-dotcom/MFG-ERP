@@ -162,13 +162,18 @@ export default function EmployeesDirectoryPage() {
       <div
         className={`hr-employee-actions-menu-wrap ${mobile ? "is-mobile" : "is-desktop"}`}
         onClick={(event) => event.stopPropagation()}
+        onPointerDown={(event) => event.stopPropagation()}
+        onTouchStart={(event) => event.stopPropagation()}
       >
         <button
           type="button"
           className="hr-employee-menu-trigger"
           aria-label={`Actions for ${employee.fullName || "employee"}`}
           aria-expanded={openMenuId === employee.id}
+          onPointerDown={(event) => event.stopPropagation()}
+          onTouchStart={(event) => event.stopPropagation()}
           onClick={(event) => {
+            event.preventDefault();
             event.stopPropagation();
             setOpenMenuId((current) => (current === employee.id ? null : employee.id));
           }}

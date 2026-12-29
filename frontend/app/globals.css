@@ -5409,3 +5409,111 @@ input {
   .hr-employee-mobile-card { grid-template-columns: 46px minmax(0, 1fr) 26px; }
 }
 
+
+/* Employee action menu: reliable touch target and visible floating popup */
+.hr-employee-actions-menu-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  z-index: 30;
+  isolation: isolate;
+  pointer-events: auto;
+}
+.hr-employee-menu-trigger {
+  position: relative;
+  z-index: 31;
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  padding: 0;
+  border: 1px solid var(--hr-line, #dce8e3);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--hr-ink, #153b33);
+  cursor: pointer;
+  touch-action: manipulation;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+.hr-employee-menu-trigger:focus-visible {
+  outline: 3px solid #8bdcc5;
+  outline-offset: 2px;
+}
+.hr-employee-actions-popover {
+  position: absolute;
+  z-index: 9999;
+  top: calc(100% + 7px);
+  right: 0;
+  width: 218px;
+  max-width: min(218px, calc(100vw - 28px));
+  padding: 6px;
+  border: 1px solid var(--hr-line, #dce8e3);
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 14px 34px rgba(15, 35, 32, .2);
+  pointer-events: auto;
+}
+.hr-employee-actions-popover a,
+.hr-employee-actions-popover button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--hr-ink, #153b33);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.hr-employee-actions-popover a:hover,
+.hr-employee-actions-popover button:hover { background: #effaf6; }
+.hr-employee-actions-popover .is-danger { color: #c62828; }
+.hr-employee-actions-popover .is-danger:hover { background: #fff1f1; }
+@media (max-width: 767px) {
+  .hr-employee-mobile-card {
+    position: relative;
+    grid-template-columns: 58px minmax(0, 1fr) 38px;
+    overflow: visible !important;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .hr-employee-mobile-card:active {
+    border-color: #a6dfd0;
+    background: #f5fcf9;
+  }
+  .hr-employee-actions-menu-wrap.is-mobile {
+    align-self: start;
+    justify-self: end;
+    z-index: 100;
+  }
+  .hr-employee-actions-menu-wrap.is-mobile .hr-employee-menu-trigger {
+    width: 38px;
+    height: 42px;
+    border: 0;
+    background: transparent;
+  }
+  .hr-employee-actions-menu-wrap.is-mobile .hr-employee-actions-popover {
+    top: 38px;
+    right: 0;
+    width: 218px;
+  }
+  .hr-mobile-cards-custom,
+  .hr-mobile-cards-custom > div {
+    overflow: visible !important;
+  }
+}
+@media (max-width: 370px) {
+  .hr-employee-mobile-card { grid-template-columns: 46px minmax(0, 1fr) 36px; }
+}
+
