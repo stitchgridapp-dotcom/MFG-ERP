@@ -1,0 +1,41 @@
+/* Mobile & Desktop Employee Directory 3-dot Action Menu Stacking & Touch Fix */
+.hr-employee-directory-shell .hr-panel,
+.hr-employee-directory-shell .hr-mobile-cards-custom,
+.hr-employee-directory-shell .hr-mobile-cards-custom > div {
+  overflow: visible !important;
+}
+
+.hr-employee-mobile-card {
+  position: relative;
+  overflow: visible !important;
+}
+
+.hr-employee-mobile-card:active {
+  transform: none !important;
+}
+
+.hr-employee-mobile-card.is-menu-open {
+  z-index: 300 !important;
+}
+
+.hr-employee-actions-menu-wrap {
+  position: relative;
+  isolation: auto !important;
+  z-index: 40;
+  pointer-events: auto;
+}
+
+.hr-employee-mobile-card.is-menu-open .hr-employee-actions-menu-wrap {
+  z-index: 310 !important;
+}
+
+.hr-employee-menu-trigger {
+  touch-action: manipulation;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.hr-employee-actions-popover {
+  z-index: 9999 !important;
+  pointer-events: auto;
+}

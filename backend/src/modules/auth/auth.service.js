@@ -6,7 +6,7 @@ const {env}=require('../../config/env');
 const {signAccessToken,signRefreshToken,verifyRefreshToken}=require('../../services/token.service');
 const hashToken=token=>crypto.createHash('sha256').update(token).digest('hex');
 const DUMMY_PASSWORD_HASH=bcrypt.hashSync('not-a-real-user-password',env.BCRYPT_ROUNDS);
-const includeAuth={userRoles:{include:{role:{include:{permissions:{include:{permission:true}}}}}}};
+const includeAuth={userRoles:{include:{role:{include:{permissions:{include:{permission:true}}}}}},employee:{select:{id:true,employeeCode:true,department:{select:{id:true,code:true,name:true}}}}};
 const fail=(message,statusCode=401)=>Object.assign(new Error(message),{statusCode});
 function claimsFor(user){const roles=user.userRoles.map(x=>x.role.name);const permissions=[...new Set(user.userRoles.flatMap(x=>x.role.permissions.map(p=>p.permission.code)))];return{roles,permissions};}
 async function createSession(tx,user,req){
@@ -14,13 +14,13 @@ async function createSession(tx,user,req){
  const accessToken=signAccessToken({...base,sid:sessionId,type:'access'});const refreshToken=signRefreshToken(base,sessionId);
  await tx.refreshSession.create({data:{id:sessionId,userId:user.id,tokenHash:hashToken(refreshToken),expiresAt:new Date(Date.now()+env.JWT_REFRESH_TTL_DAYS*86400000),userAgent:String(req.get('user-agent')||'').slice(0,500)||null,ipAddress:req.ip}});
  await tx.auditLog.create({data:{actorUserId:user.id,action:'LOGIN',entityType:'User',entityId:user.id,ipAddress:req.ip,userAgent:String(req.get('user-agent')||'').slice(0,500)||null}});
- return{accessToken,refreshToken,tokenType:'Bearer',expiresIn:env.JWT_ACCESS_TTL,user:{id:user.id,fullName:user.fullName,email:user.email,roles,permissions}};
+ return{accessToken,refreshToken,tokenType:'Bearer',expiresIn:env.JWT_ACCESS_TTL,user:{id:user.id,fullName:user.fullName,email:user.email,departmentCode:user.employee?.department?.code||null,departmentName:user.employee?.department?.name||null,roles,permissions}};
 }
 async function getCurrentUser(userId){
  const user=await prisma.user.findUnique({where:{id:userId},include:includeAuth});
  if(!user||user.status!=='ACTIVE')throw fail('Active ERP user profile not found',403);
  const {roles,permissions}=claimsFor(user);
- return {id:user.id,fullName:user.fullName,email:user.email,roles,permissions};
+ return {id:user.id,fullName:user.fullName,email:user.email,departmentCode:user.employee?.department?.code||null,departmentName:user.employee?.department?.name||null,roles,permissions};
 }
 async function login(input,req){
  const user=await prisma.user.findUnique({where:{email:input.email},include:includeAuth});

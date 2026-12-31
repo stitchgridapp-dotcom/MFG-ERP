@@ -221,8 +221,15 @@ export default function AuthExperience({ initialMode = "signin" }) {
         setRememberedEmail(rememberMe ? values.email.trim() : "");
         setStatus("success");
         const perms = session?.permissions || session?.user?.permissions || [];
+        const roles = session?.roles || session?.user?.roles || [];
+        const deptCode = String(session?.departmentCode || session?.user?.departmentCode || "").toUpperCase();
         const hasHr = perms.includes("*") || perms.some((p) => p.startsWith("hr.") || p === "employees.manage");
-        setTimeout(() => router.push(hasHr ? "/hr/dashboard" : "/dashboard"), 700);
+        const isSales =
+          !hasHr &&
+          (roles.some((r) => r.startsWith("SALES")) ||
+            perms.some((p) => p.startsWith("sales.")) ||
+            deptCode === "SALES");
+        setTimeout(() => router.push(hasHr ? "/hr/dashboard" : isSales ? "/sales/dashboard" : "/dashboard"), 700);
       } catch (err) {
         triggerError(err.message || "Invalid email or password.");
       }

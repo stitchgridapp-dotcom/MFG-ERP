@@ -1,0 +1,5 @@
+-- AlterTable
+ALTER TABLE "Client"
+ADD COLUMN IF NOT EXISTS "alternativePhone" TEXT,
+ADD COLUMN IF NOT EXISTS "gstNumber" TEXT,
+ADD COLUMN IF NOT EXISTS "pinCode" TEXT;

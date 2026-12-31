@@ -7,6 +7,7 @@ import { Eye, Filter, MoreVertical, Plus, RotateCcw, Trash2, UserPlus, UserRound
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import HRAppShell from "@/components/hr/HRAppShell";
+import "@/app/hr/employees/employees-menu.css";
 import {
   DataTable,
   ErrorBanner,
@@ -77,7 +78,9 @@ export default function EmployeesDirectoryPage() {
   }, [load]);
 
   useEffect(() => {
-    function handleOutsideClick() {
+    function handleOutsideClick(event) {
+      const target = event.target;
+      if (target instanceof Element && target.closest(".hr-employee-actions-menu-wrap")) return;
       setOpenMenuId(null);
     }
     function handleKeyDown(e) {
@@ -87,10 +90,10 @@ export default function EmployeesDirectoryPage() {
         setDeleteModalEmp(null);
       }
     }
-    document.addEventListener("click", handleOutsideClick);
+    document.addEventListener("pointerdown", handleOutsideClick);
     document.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.removeEventListener("click", handleOutsideClick);
+      document.removeEventListener("pointerdown", handleOutsideClick);
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
@@ -423,12 +426,16 @@ export default function EmployeesDirectoryPage() {
               const designation = employee.designationRef?.title || employee.designation || "—";
               return (
                 <article
-                  className="hr-employee-mobile-card"
+                  className={`hr-employee-mobile-card ${openMenuId === employee.id ? "is-menu-open" : ""}`}
                   role="link"
                   tabIndex={0}
                   aria-label={`View employee ${employee.fullName || "profile"}`}
-                  onClick={() => router.push(`/hr/employees/${employee.id}`)}
+                  onClick={(event) => {
+                    if (event.target instanceof Element && event.target.closest(".hr-employee-actions-menu-wrap")) return;
+                    router.push(`/hr/employees/${employee.id}`);
+                  }}
                   onKeyDown={(event) => {
+                    if (event.target instanceof Element && event.target.closest(".hr-employee-actions-menu-wrap")) return;
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
                       router.push(`/hr/employees/${employee.id}`);

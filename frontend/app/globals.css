@@ -5512,6 +5512,15 @@ input {
   .hr-mobile-cards-custom > div {
     overflow: visible !important;
   }
+  .hr-employee-mobile-card:has(.hr-employee-actions-popover) {
+    z-index: 120 !important;
+  }
+  .hr-employee-mobile-card:has(.hr-employee-actions-popover) .hr-employee-actions-menu-wrap {
+    z-index: 121 !important;
+  }
+  .hr-employee-actions-popover {
+    z-index: 9999 !important;
+  }
 }
 @media (max-width: 370px) {
   .hr-employee-mobile-card { grid-template-columns: 46px minmax(0, 1fr) 36px; }

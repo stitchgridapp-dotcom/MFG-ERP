@@ -7,6 +7,7 @@ const { verifyAccessToken } = require('../services/token.service');
 const userWithAccess = {
   id: true,
   status: true,
+  employee: { select: { department: { select: { code: true } } } },
   userRoles: {
     select: {
       role: {
@@ -24,7 +25,12 @@ function accessFromUser(user) {
   const permissions = [...new Set(
     user.userRoles.flatMap(item => item.role.permissions.map(row => row.permission.code))
   )];
-  return { userId: user.id, roles, permissions };
+  return {
+    userId: user.id,
+    roles,
+    permissions,
+    departmentCode: user.employee?.department?.code || null
+  };
 }
 
 async function authenticateSupabaseToken(token) {

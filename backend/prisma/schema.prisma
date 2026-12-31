@@ -330,20 +330,99 @@ model Notification {
 }
 
 model Client {
-  id              String       @id @default(uuid()) @db.Uuid
-  name            String
-  contactPerson   String?
-  email           String?
-  phone           String?
-  billingAddress  String?
-  shippingAddress String?
-  notes           String?
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
+  id               String          @id @default(uuid()) @db.Uuid
+  name             String
+  contactPerson    String?
+  email            String?
+  phone            String?
+  alternativePhone String?
+  gstNumber        String?
+  billingAddress   String?
+  shippingAddress  String?
+  pinCode          String?
+  notes            String?
+  isActive         Boolean         @default(true)
+  assignedToId    String?         @db.Uuid
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
   salesOrders     SalesOrder[]
   invoices        Invoice[]
+  projects        SalesProject[]
+  enquiries       SalesEnquiry[]
+  followUps       SalesFollowUp[]
 
   @@index([name])
+  @@index([assignedToId])
+}
+
+model SalesProject {
+  id              String         @id @default(uuid()) @db.Uuid
+  projectCode     String         @unique
+  name            String
+  category        String?
+  productType     String?
+  gstPercent      Decimal?       @db.Decimal(5, 2)
+  subtotal        Decimal?       @db.Decimal(14, 2)
+  gstAmount       Decimal?       @db.Decimal(14, 2)
+  grandTotal      Decimal?       @db.Decimal(14, 2)
+  paymentReceived Decimal?       @db.Decimal(14, 2)
+  paymentPending  Decimal?       @db.Decimal(14, 2)
+  paymentMode     String?
+  deliveryDate    DateTime?
+  deliveryAddress String?
+  receiptPath     String?
+  receiptName     String?
+  clientId        String         @db.Uuid
+  client          Client         @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  status          RecordStatus   @default(ACTIVE)
+  assignedToId    String?        @db.Uuid
+  createdById     String?        @db.Uuid
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  orders          SalesOrder[]
+  enquiries       SalesEnquiry[]
+
+  @@index([clientId, status])
+  @@index([assignedToId])
+  @@map("sales_projects")
+}
+
+model SalesEnquiry {
+  id           String          @id @default(uuid()) @db.Uuid
+  clientId     String          @db.Uuid
+  client       Client          @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  projectId    String?         @db.Uuid
+  project      SalesProject?   @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  subject      String
+  status       String          @default("OPEN")
+  assignedToId String?         @db.Uuid
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  followUps    SalesFollowUp[]
+
+  @@index([clientId, status])
+  @@index([assignedToId])
+  @@map("sales_enquiries")
+}
+
+model SalesFollowUp {
+  id           String        @id @default(uuid()) @db.Uuid
+  clientId     String        @db.Uuid
+  client       Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  enquiryId    String?       @db.Uuid
+  enquiry      SalesEnquiry? @relation(fields: [enquiryId], references: [id], onDelete: SetNull)
+  assignedToId String?       @db.Uuid
+  purpose      String
+  scheduledAt  DateTime
+  status       String        @default("PENDING")
+  notes        String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([scheduledAt, status])
+  @@index([clientId])
+  @@index([assignedToId])
+  @@map("sales_follow_ups")
 }
 
 model SalesOrder {
@@ -351,6 +430,8 @@ model SalesOrder {
   orderNumber        String              @unique
   clientId           String              @db.Uuid
   client             Client              @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  projectId          String?             @db.Uuid
+  project            SalesProject?       @relation(fields: [projectId], references: [id], onDelete: SetNull)
   title              String
   quantity           Int
   amount             Decimal?            @db.Decimal(14, 2)
@@ -371,6 +452,7 @@ model SalesOrder {
   costing            OrderCosting?
 
   @@index([clientId, status])
+  @@index([projectId])
   @@index([expectedDelivery])
 }
 
@@ -607,16 +689,17 @@ model KarigarAssignment {
 }
 
 model SalesOrderItem {
-  id          String     @id @default(uuid()) @db.Uuid
-  orderId     String     @db.Uuid
-  order       SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  description String
-  sku         String?
-  quantity    Int
-  unit        String     @default("pcs")
-  unitPrice   Decimal?   @db.Decimal(14, 2)
-  lineTotal   Decimal?   @db.Decimal(14, 2)
-  createdAt   DateTime   @default(now())
+  id             String     @id @default(uuid()) @db.Uuid
+  orderId        String     @db.Uuid
+  order          SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  description    String
+  sku            String?
+  quantity       Int
+  unit           String     @default("pcs")
+  unitPrice      Decimal?   @db.Decimal(14, 2)
+  lineTotal      Decimal?   @db.Decimal(14, 2)
+  specifications Json?
+  createdAt      DateTime   @default(now())
 
   @@index([orderId])
 }
