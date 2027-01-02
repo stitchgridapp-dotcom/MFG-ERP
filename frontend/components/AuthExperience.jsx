@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { notify } from "@/lib/toast";
 import {
   getRememberedEmail,
   setRememberedEmail,
@@ -200,6 +201,7 @@ export default function AuthExperience({ initialMode = "signin" }) {
 
   function triggerError(msg) {
     setError(msg);
+    notify.error(msg);
     setStatus("idle");
     setShakeCard(true);
     setTimeout(() => setShakeCard(false), 450);
@@ -220,6 +222,8 @@ export default function AuthExperience({ initialMode = "signin" }) {
         const session = await signIn({ email: values.email.trim(), password: values.password });
         setRememberedEmail(rememberMe ? values.email.trim() : "");
         setStatus("success");
+        const name = session?.fullName || session?.user?.fullName || "back";
+        notify.success(`Welcome ${name}! Signed in successfully.`);
         const perms = session?.permissions || session?.user?.permissions || [];
         const roles = session?.roles || session?.user?.roles || [];
         const deptCode = String(session?.departmentCode || session?.user?.departmentCode || "").toUpperCase();
@@ -245,7 +249,9 @@ export default function AuthExperience({ initialMode = "signin" }) {
       try {
         await requestPasswordReset(values.email.trim());
         setStatus("success");
-        setInfoMessage("If an active account exists for this email, a secure password reset link has been sent. Please check your inbox.");
+        const resetMsg = "If an active account exists for this email, a secure password reset link has been sent. Please check your inbox.";
+        setInfoMessage(resetMsg);
+        notify.info("Password reset link sent if account exists.");
       } catch (err) {
         triggerError(err.message || "Unable to send the reset email. Please try again later.");
       }
@@ -271,6 +277,7 @@ export default function AuthExperience({ initialMode = "signin" }) {
         await confirmPasswordReset(token, values.newPassword);
         setStatus("success");
         setInfoMessage("Your password has been updated successfully. You can now sign in with your new password.");
+        notify.success("Password updated successfully.");
       } catch (err) {
         triggerError(err.message || "This reset link is invalid or expired. Request a new one.");
       }
@@ -300,6 +307,7 @@ export default function AuthExperience({ initialMode = "signin" }) {
         await acceptEmployeeInvitation(token, values.password);
         setStatus("success");
         setInfoMessage("Your account is activated! Redirecting to login...");
+        notify.success("Account activated! Redirecting to login...");
         setTimeout(() => router.push("/"), 1500);
       } catch (err) {
         triggerError(err.message || "This invitation is invalid or expired. Ask HR to resend it.");

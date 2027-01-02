@@ -1,5 +1,7 @@
 import { Instrument_Sans, Inter, Red_Hat_Mono } from "next/font/google";
 import { AuthProvider } from "@/context/AuthContext";
+import GlobalToaster from "@/components/GlobalToaster";
+import "sonner/dist/styles.css";
 import "./globals.css";
 
 const instrumentSans = Instrument_Sans({
@@ -35,7 +37,10 @@ export default function RootLayout({ children }) {
       className={`${instrumentSans.variable} ${redHatMono.variable} ${inter.variable}`}
     >
       <body>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          {children}
+          <GlobalToaster />
+        </AuthProvider>
       </body>
     </html>
   );

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { API_BASE_URL, getSession, loginRequest, logoutRequest } from "@/lib/api";
 import { hasPermission as checkPermission } from "@/lib/auth";
+import { notify } from "@/lib/toast";
 
 const AuthContext = createContext(null);
 
@@ -100,6 +101,7 @@ export function AuthProvider({ children }) {
     await supabase.auth.signOut();
     await logoutRequest();
     setUser(null);
+    notify.info("You have been logged out.");
     router.replace("/");
   }, [router]);
 

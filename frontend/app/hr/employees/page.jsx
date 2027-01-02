@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, Filter, MoreVertical, Plus, RotateCcw, Trash2, UserPlus, UserRoundX, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { notify } from "@/lib/toast";
 import { useAuth } from "@/context/AuthContext";
 import HRAppShell from "@/components/hr/HRAppShell";
 import "@/app/hr/employees/employees-menu.css";
@@ -108,15 +109,17 @@ export default function EmployeesDirectoryPage() {
       await apiFetch(`/hr/employees/${statusModalEmp.id}/${isInactive ? "reactivate" : "deactivate"}`, {
         method: "POST"
       });
-      setNotice(
-        isInactive
-          ? `${statusModalEmp.fullName} (${statusModalEmp.employeeCode}) reactivated.`
-          : `${statusModalEmp.fullName} (${statusModalEmp.employeeCode}) deactivated and login access revoked.`
-      );
+      const msg = isInactive
+        ? `${statusModalEmp.fullName} (${statusModalEmp.employeeCode}) reactivated.`
+        : `${statusModalEmp.fullName} (${statusModalEmp.employeeCode}) deactivated and login access revoked.`;
+      setNotice(msg);
+      notify.success(msg);
       setStatusModalEmp(null);
       await load();
     } catch (err) {
-      setError(err.message || "Unable to update employee status.");
+      const msg = err.message || "Unable to update employee status.";
+      setError(msg);
+      notify.error(msg);
     } finally {
       setActionBusy(false);
     }
@@ -136,13 +139,17 @@ export default function EmployeesDirectoryPage() {
           confirmFullName: confirmName.trim()
         })
       });
-      setNotice(res?.message || `${deleteModalEmp.employeeCode} permanently deleted.`);
+      const msg = res?.message || `${deleteModalEmp.employeeCode} permanently deleted.`;
+      setNotice(msg);
+      notify.success(msg);
       setDeleteModalEmp(null);
       setConfirmCode("");
       setConfirmName("");
       await load();
     } catch (err) {
-      setError(err.message || "Unable to permanently delete employee.");
+      const msg = err.message || "Unable to permanently delete employee.";
+      setError(msg);
+      notify.error(msg);
     } finally {
       setActionBusy(false);
     }

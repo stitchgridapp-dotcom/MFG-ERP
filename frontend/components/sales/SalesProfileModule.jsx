@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { notify } from "@/lib/toast";
 import { useAuth } from "@/context/AuthContext";
 
 function initialsFor(name) {
@@ -186,11 +187,15 @@ export default function SalesProfileModule({ onProfileUpdated, onModeChange }) {
     if (!file) return;
     const allowed = ["image/jpeg", "image/png", "image/webp"];
     if (!allowed.includes(file.type)) {
-      setError("Please select a JPG, PNG, or WEBP image.");
+      const msg = "Please select a JPG, PNG, or WEBP image.";
+      setError(msg);
+      notify.warning(msg);
       return;
     }
     if (file.size > 2 * 1024 * 1024) {
-      setError("Profile photo must be 2 MB or smaller.");
+      const msg = "Profile photo must be 2 MB or smaller.";
+      setError(msg);
+      notify.warning(msg);
       return;
     }
     setError("");
@@ -206,15 +211,21 @@ export default function SalesProfileModule({ onProfileUpdated, onModeChange }) {
     const trimmedPhone = phone.trim();
 
     if (trimmedName.length < 2) {
-      setError("Full Name must be at least 2 characters.");
+      const msg = "Full Name must be at least 2 characters.";
+      setError(msg);
+      notify.warning(msg);
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setError("Please enter a valid email address.");
+      const msg = "Please enter a valid email address.";
+      setError(msg);
+      notify.warning(msg);
       return;
     }
     if (trimmedPhone && trimmedPhone.length < 6) {
-      setError("Please enter a valid phone number.");
+      const msg = "Please enter a valid phone number.";
+      setError(msg);
+      notify.warning(msg);
       return;
     }
 
@@ -265,9 +276,12 @@ export default function SalesProfileModule({ onProfileUpdated, onModeChange }) {
       setPhone(updated.phone || "");
       onProfileUpdated?.(updated);
       setNotice("Profile updated successfully.");
+      notify.success("Profile updated successfully.");
       syncMode("view");
     } catch (err) {
-      setError(err?.message || "Unable to save profile changes.");
+      const msg = err?.message || "Unable to save profile changes.";
+      setError(msg);
+      notify.error(msg);
     } finally {
       setSaving(false);
     }
@@ -300,8 +314,11 @@ export default function SalesProfileModule({ onProfileUpdated, onModeChange }) {
       setConfirmPassword("");
       setModal(null);
       setNotice("Password updated successfully.");
+      notify.success("Password updated successfully.");
     } catch (err) {
-      setModalError(err?.message || "Unable to update password.");
+      const msg = err?.message || "Unable to update password.";
+      setModalError(msg);
+      notify.error(msg);
     } finally {
       setModalBusy(false);
     }
@@ -313,9 +330,13 @@ export default function SalesProfileModule({ onProfileUpdated, onModeChange }) {
     try {
       const res = await apiFetch("/sales/profile/revoke-sessions", { method: "POST" });
       await loadProfile();
-      setNotice(res?.message || "Other active sessions have been revoked.");
+      const msg = res?.message || "Other active sessions have been revoked.";
+      setNotice(msg);
+      notify.info(msg);
     } catch (err) {
-      setModalError(err?.message || "Unable to revoke sessions.");
+      const msg = err?.message || "Unable to revoke sessions.";
+      setModalError(msg);
+      notify.error(msg);
     } finally {
       setModalBusy(false);
     }
@@ -333,8 +354,11 @@ export default function SalesProfileModule({ onProfileUpdated, onModeChange }) {
       setProfile(updated);
       setModal(null);
       setNotice("Notification preferences saved.");
+      notify.success("Notification preferences saved.");
     } catch (err) {
-      setModalError(err?.message || "Unable to save notification preferences.");
+      const msg = err?.message || "Unable to save notification preferences.";
+      setModalError(msg);
+      notify.error(msg);
     } finally {
       setModalBusy(false);
     }

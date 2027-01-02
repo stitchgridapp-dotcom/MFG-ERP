@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { notify } from "@/lib/toast";
 
 const toIsoDate = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -219,16 +220,22 @@ export default function SalesDailyTasksView() {
     e.preventDefault();
     if (saving) return;
     if (!formDate) {
-      setFormError("Please select a task date.");
+      const msg = "Please select a task date.";
+      setFormError(msg);
+      notify.warning(msg);
       return;
     }
     const cleanedPoints = formPoints.map((p) => p.trim()).filter(Boolean);
     if (cleanedPoints.length === 0) {
-      setFormError("Please add at least one task point.");
+      const msg = "Please add at least one task point.";
+      setFormError(msg);
+      notify.warning(msg);
       return;
     }
     if (cleanedPoints.some((p) => p.length > 300)) {
-      setFormError("Each task point must be at most 300 characters.");
+      const msg = "Each task point must be at most 300 characters.";
+      setFormError(msg);
+      notify.warning(msg);
       return;
     }
 
@@ -241,18 +248,22 @@ export default function SalesDailyTasksView() {
           body: JSON.stringify({ workDate: formDate, points: cleanedPoints }),
         });
         setBanner("Daily work entry updated successfully.");
+        notify.success("Daily work entry updated successfully.");
       } else {
         await apiFetch("/sales/daily-work-logs", {
           method: "POST",
           body: JSON.stringify({ workDate: formDate, points: cleanedPoints }),
         });
         setBanner("Daily work entry saved successfully.");
+        notify.success("Daily work entry saved successfully.");
       }
       setModalOpen(false);
       setPage(1);
       await Promise.all([loadTasks(), loadReminders(), loadMobileTasks()]);
     } catch (err) {
-      setFormError(getReadableError(err, "Unable to save daily task."));
+      const msg = getReadableError(err, "Unable to save daily task.");
+      setFormError(msg);
+      notify.error(msg);
     } finally {
       setSaving(false);
     }
@@ -268,9 +279,12 @@ export default function SalesDailyTasksView() {
       });
       setDeletingItem(null);
       setBanner("Daily work entry deleted.");
+      notify.success("Daily work entry deleted.");
       await Promise.all([loadTasks(), loadReminders(), loadMobileTasks()]);
     } catch (err) {
-      setError(err?.message || "Unable to delete daily task.");
+      const msg = err?.message || "Unable to delete daily task.";
+      setError(msg);
+      notify.error(msg);
     } finally {
       setDeleting(false);
     }

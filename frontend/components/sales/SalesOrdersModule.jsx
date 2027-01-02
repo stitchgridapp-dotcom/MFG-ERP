@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { notify } from "@/lib/toast";
 import CreateProjectView from "@/components/sales/CreateProjectView";
 
 function rupee(n) {
@@ -311,12 +312,16 @@ export default function SalesOrdersModule({ TextileArt, onWorkspaceRefresh, onAd
         }),
       });
       setEditingStage(null);
-      setBanner(`${editingStage.stageLabel} stage updated.`);
+      const msg = `${editingStage.stageLabel} stage updated.`;
+      setBanner(msg);
+      notify.success(msg);
       await openProjectDetails(selectedProjectId);
       await loadDirectory();
       onWorkspaceRefresh?.();
     } catch (err) {
-      setError(err?.message || "Unable to update project stage.");
+      const msg = err?.message || "Unable to update project stage.";
+      setError(msg);
+      notify.error(msg);
     } finally {
       setSavingStage(false);
     }
@@ -342,11 +347,14 @@ export default function SalesOrdersModule({ TextileArt, onWorkspaceRefresh, onAd
       });
       setEditOrderOpen(false);
       setBanner("Order updated successfully.");
+      notify.success("Order updated successfully.");
       await openOrderDetails(selectedOrderId);
       await loadDirectory();
       onWorkspaceRefresh?.();
     } catch (err) {
-      setError(err?.message || "Unable to update order.");
+      const msg = err?.message || "Unable to update order.";
+      setError(msg);
+      notify.error(msg);
     } finally {
       setSavingOrder(false);
     }
@@ -370,11 +378,15 @@ export default function SalesOrdersModule({ TextileArt, onWorkspaceRefresh, onAd
       });
       setPayAmount("");
       setPayRef("");
-      setBanner(`Payment of ${rupee(amt)} recorded.`);
+      const msg = `Payment of ${rupee(amt)} recorded.`;
+      setBanner(msg);
+      notify.success(msg);
       await openOrderDetails(selectedOrderId);
       await loadDirectory();
     } catch (err) {
-      setError(err?.message || "Unable to record payment.");
+      const msg = err?.message || "Unable to record payment.";
+      setError(msg);
+      notify.error(msg);
     } finally {
       setSavingPay(false);
     }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PauseCircle, Pencil, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { notify } from "@/lib/toast";
 import { useAuth } from "@/context/AuthContext";
 import { BrandLogoMark } from "@/components/AuthIllustrations";
 import AddClientProjectView from "@/components/sales/AddClientProjectView";
@@ -361,6 +362,18 @@ export default function SalesWorkspace() {
       document.removeEventListener("keydown", handleEscape);
     };
   }, [openClientMenuId]);
+
+  useEffect(() => {
+    if (notice) notify.success(notice);
+  }, [notice]);
+
+  useEffect(() => {
+    if (error) notify.error(error);
+  }, [error]);
+
+  useEffect(() => {
+    if (actionError) notify.error(actionError);
+  }, [actionError]);
 
   useEffect(() => {
     if (!authLoading && !user) {
