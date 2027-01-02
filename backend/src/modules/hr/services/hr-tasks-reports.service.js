@@ -1,6 +1,7 @@
 'use strict';
 
 const { prisma } = require('../../../config/prisma');
+const { emitToModule, emitToUser } = require('../../realtime/socket');
 const {
   audit,
   clean,
@@ -91,7 +92,7 @@ async function getTaskDetail(auth, taskId) {
 }
 
 async function createTask(auth, input, req) {
-  return prisma.$transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     const task = await tx.dailyTask.create({
       data: { ...input, createdById: auth.userId },
       include: { assignee: true, department: true }
@@ -105,12 +106,24 @@ async function createTask(auth, input, req) {
     await audit(tx, auth.userId, 'CREATE', 'DailyTask', task.id, null, { title: task.title }, req);
     return clean(task);
   });
+  if (created.assigneeId) {
+    emitToUser(created.assigneeId, 'hr:task:changed', { action: 'CREATED', taskId: created.id, title: created.title });
+    if (created.assigneeId !== auth.userId) {
+      emitToUser(created.assigneeId, 'notification:new', { type: 'TASK_ASSIGNED', title: 'New task assigned', message: created.title });
+    }
+  }
+  emitToModule('hr', 'hr:task:changed', { action: 'CREATED', taskId: created.id });
+  return created;
 }
 
 async function updateTask(auth, taskId, input, req) {
-  return prisma.$transaction(async (tx) => {
+  const manager = isHrAdmin(auth) || auth.permissions.includes('hr.tasks.manage');
+  const updated = await prisma.$transaction(async (tx) => {
     const before = await tx.dailyTask.findUnique({ where: { id: taskId } });
     if (!before) throw fail('Task not found.', 404);
+    if (!manager && before.assigneeId !== auth.userId && before.createdById !== auth.userId) {
+      throw fail('Insufficient permission to update this task.', 403);
+    }
 
     const data = { ...input };
     if (input.status === 'DONE') data.completedAt = new Date();
@@ -125,12 +138,33 @@ async function updateTask(auth, taskId, input, req) {
         details: { fromStatus: before.status, toStatus: after.status }
       }
     });
+    if (after.assigneeId && after.assigneeId !== auth.userId && before.status !== after.status) {
+      await notifyUser(
+        tx,
+        after.assigneeId,
+        'TASK_UPDATED',
+        'Task status updated',
+        `${after.title} moved to ${after.status}`,
+        { taskId }
+      );
+    }
     await audit(tx, auth.userId, 'UPDATE', 'DailyTask', taskId, { status: before.status }, { status: after.status }, req);
     return clean(after);
   });
+  if (updated.assigneeId) {
+    emitToUser(updated.assigneeId, 'hr:task:changed', { action: 'UPDATED', taskId: updated.id, status: updated.status });
+  }
+  emitToModule('hr', 'hr:task:changed', { action: 'UPDATED', taskId: updated.id, status: updated.status });
+  return updated;
 }
 
 async function addTaskComment(auth, taskId, body) {
+  const task = await prisma.dailyTask.findUnique({ where: { id: taskId }, select: { id: true, assigneeId: true, createdById: true, title: true } });
+  if (!task) throw fail('Task not found.', 404);
+  const manager = isHrAdmin(auth) || auth.permissions.includes('hr.tasks.manage');
+  if (!manager && task.assigneeId !== auth.userId && task.createdById !== auth.userId) {
+    throw fail('Insufficient permission to comment on this task.', 403);
+  }
   const comment = await prisma.taskComment.create({
     data: { taskId, authorId: auth.userId, body }
   });
@@ -283,14 +317,14 @@ async function submitWorkReport(auth, input, req) {
 }
 
 async function reviewWorkReport(auth, reportId, status, remarks, req) {
-  return prisma.$transaction(async (tx) => {
+  const { review, employeeUserId } = await prisma.$transaction(async (tx) => {
     const report = await tx.dailyReport.findUnique({
       where: { id: reportId },
       include: { employee: true }
     });
     if (!report) throw fail('Work report not found.', 404);
 
-    const review = await tx.taskReview.create({
+    const rev = await tx.taskReview.create({
       data: {
         reportId,
         reviewerId: auth.userId,
@@ -314,8 +348,17 @@ async function reviewWorkReport(auth, reportId, status, remarks, req) {
     );
 
     await audit(tx, auth.userId, 'UPDATE', 'DailyReport', reportId, { status: report.status }, { status }, req);
-    return clean(review);
+    return { review: clean(rev), employeeUserId: report.employee.userId };
   });
+  if (employeeUserId) {
+    emitToUser(employeeUserId, 'hr:work-report:reviewed', { reportId, status });
+    emitToUser(employeeUserId, 'notification:new', {
+      type: 'WORK_REPORT_REVIEWED',
+      title: status === 'REVIEWED' ? 'Daily report reviewed' : 'Update requested on daily report'
+    });
+  }
+  emitToModule('hr', 'hr:work-report:reviewed', { reportId, status });
+  return review;
 }
 
 // --- Reports & Settings ---

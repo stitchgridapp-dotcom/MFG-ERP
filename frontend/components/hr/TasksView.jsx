@@ -191,6 +191,21 @@ export default function TasksView({ view = "today", employeeId = null }) {
     load();
   }, [load]);
 
+  useEffect(() => {
+    const onRealtime = (e) => {
+      const evt = e?.detail?.event;
+      if (
+        evt === "sales:daily-work-log:changed" ||
+        evt === "hr:task:changed" ||
+        evt === "hr:work-report:reviewed"
+      ) {
+        load();
+      }
+    };
+    window.addEventListener("mfg-realtime", onRealtime);
+    return () => window.removeEventListener("mfg-realtime", onRealtime);
+  }, [load]);
+
   const visibleReports = useMemo(() => {
     if (activeTab === "calendar") {
       return reports.filter((r) => String(r.reportDate || "").slice(0, 10) === selectedDate);

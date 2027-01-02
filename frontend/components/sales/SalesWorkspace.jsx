@@ -344,6 +344,7 @@ export default function SalesWorkspace() {
   const [notice, setNotice] = useState("");
   const [profileSummary, setProfileSummary] = useState(null);
   const [profileMode, setProfileMode] = useState("view");
+  const [editingClientId, setEditingClientId] = useState(null);
   const main = useRef(null);
 
   useEffect(() => {
@@ -415,6 +416,18 @@ export default function SalesWorkspace() {
     if (user) {
       loadWorkspaceData();
     }
+  }, [user, loadWorkspaceData]);
+
+  useEffect(() => {
+    if (!user) return;
+    const onRealtime = (e) => {
+      const evt = e?.detail?.event;
+      if (evt === "sales:data:changed" || evt === "notification:new") {
+        loadWorkspaceData();
+      }
+    };
+    window.addEventListener("mfg-realtime", onRealtime);
+    return () => window.removeEventListener("mfg-realtime", onRealtime);
   }, [user, loadWorkspaceData]);
 
   const normalizedClients = useMemo(
@@ -600,7 +613,6 @@ export default function SalesWorkspace() {
           projectCode: project.projectCode,
           name: project.name,
           category: project.category || "",
-          productType: project.productType || "",
           gstPercent: Number(project.gstPercent ?? 18),
           paymentReceived: Number(project.paymentReceived ?? 0),
           paymentMode: project.paymentMode || "Bank Transfer",
@@ -629,6 +641,7 @@ export default function SalesWorkspace() {
 
   const add = () => {
     setSelection(null);
+    setEditingClientId(null);
     setOverlay(null);
     go("AddClient");
   };
@@ -879,7 +892,9 @@ export default function SalesWorkspace() {
               {view === "Home"
                 ? "Overview"
                 : view === "AddClient"
-                ? "Add Client & Project"
+                ? editingClientId
+                  ? "Edit Client & Project"
+                  : "Add Client & Project"
                 : view === "More"
                 ? profileMode === "edit"
                   ? "Edit Profile"
@@ -1102,7 +1117,6 @@ export default function SalesWorkspace() {
                   projectCode: entry.projectCode,
                   name: entry.name,
                   category: entry.category || null,
-                  productType: entry.productType || null,
                   gstPercent: Number(entry.gstPercent ?? 18),
                   paymentReceived: Number(entry.paymentReceived ?? 0),
                   paymentMode: entry.paymentMode || null,
@@ -1154,9 +1168,14 @@ export default function SalesWorkspace() {
           />
         ) : view === "AddClient" ? (
           <AddClientProjectView
-            onCancel={() => go("Clients")}
-            onSaved={async (brandName) => {
-              setNotice(`${brandName} added to the directory.`);
+            clientId={editingClientId}
+            onCancel={() => {
+              setEditingClientId(null);
+              go("Clients");
+            }}
+            onSaved={async (brandName, wasEdit) => {
+              setEditingClientId(null);
+              setNotice(`${brandName} ${wasEdit ? "updated" : "added to the directory"}.`);
               setScope("All clients");
               setStatus("All statuses");
               setCurrent(1);
@@ -1381,7 +1400,9 @@ export default function SalesWorkspace() {
                                 setOpenClientMenuId(null);
                                 setSelection(c);
                                 setActionError("");
-                                setOverlay("Edit client");
+                                setOverlay(null);
+                                setEditingClientId(c.id);
+                                go("AddClient");
                               }}
                             >
                               <Pencil size={16} color="#07594f" />
@@ -1960,7 +1981,14 @@ export default function SalesWorkspace() {
                   type="button"
                   className="sales-primary sales-tap"
                   style={{ flex: 1 }}
-                  onClick={() => setOverlay("Edit client")}
+                  onClick={() => {
+                    const id = selection?.id;
+                    setOverlay(null);
+                    if (id) {
+                      setEditingClientId(id);
+                      go("AddClient");
+                    }
+                  }}
                 >
                   Edit client
                 </button>

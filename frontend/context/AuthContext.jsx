@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { API_BASE_URL, getSession, loginRequest, logoutRequest } from "@/lib/api";
 import { hasPermission as checkPermission } from "@/lib/auth";
 import { notify } from "@/lib/toast";
+import { connectRealtime, disconnectRealtime } from "@/lib/realtime";
 
 const AuthContext = createContext(null);
 
@@ -98,12 +99,21 @@ export function AuthProvider({ children }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    disconnectRealtime();
     await supabase.auth.signOut();
     await logoutRequest();
     setUser(null);
     notify.info("You have been logged out.");
     router.replace("/");
   }, [router]);
+
+  useEffect(() => {
+    if (user) {
+      void connectRealtime();
+    } else {
+      disconnectRealtime();
+    }
+  }, [user]);
 
   const hasPermission = useCallback(
     (code) => checkPermission(user, code),

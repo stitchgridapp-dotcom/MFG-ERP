@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   Calendar,
@@ -23,23 +23,33 @@ import {
   X,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { notify } from "@/lib/toast";
 import CreateProjectView from "@/components/sales/CreateProjectView";
 
 function formatInr(n) {
-  return `₹${Number(n || 0).toLocaleString("en-IN", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+  const amount = Number(n || 0);
+  if (!Number.isFinite(amount)) return "₹0";
+
+  const compact = (value) =>
+    Number(value.toFixed(2)).toLocaleString("en-IN", {
+      maximumFractionDigits: 2,
+    });
+
+  if (amount >= 10000000) return `₹${compact(amount / 10000000)} Cr`;
+  if (amount >= 100000) return `₹${compact(amount / 100000)} L`;
+
+  return `₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 }
 
-export default function AddClientProjectView({ onCancel, onSaved }) {
+export default function AddClientProjectView({ clientId = null, onCancel, onSaved }) {
+  const isEditMode = Boolean(clientId);
+  const [loadingClient, setLoadingClient] = useState(Boolean(clientId));
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [alternativePhone, setAlternativePhone] = useState("");
   const [email, setEmail] = useState("");
   const [gstNumber, setGstNumber] = useState("");
   const [shippingAddress, setShippingAddress] = useState("");
-  const [pinCode, setPinCode] = useState("");
 
   const [projects, setProjects] = useState([]);
   const [payments, setPayments] = useState([]);
@@ -68,6 +78,86 @@ export default function AddClientProjectView({ onCancel, onSaved }) {
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!clientId) {
+      setLoadingClient(false);
+      return;
+    }
+    let alive = true;
+    setLoadingClient(true);
+    setError("");
+    apiFetch(`/sales/clients/${clientId}`)
+      .then((detail) => {
+        if (!alive || !detail) return;
+        setName(detail.name || "");
+        setPhone(detail.phone || "");
+        setAlternativePhone(detail.alternativePhone || "");
+        setEmail(detail.email || "");
+        setGstNumber(detail.gstNumber || "");
+        setShippingAddress(detail.shippingAddress || detail.billingAddress || "");
+
+        const mappedProjects = (detail.projects || []).map((p) => ({
+          id: p.id,
+          projectCode: p.projectCode,
+          name: p.name,
+          category: p.category || "",
+          productType: p.productType || "",
+          gstPercent: Number(p.gstPercent ?? 18),
+          paymentReceived: Number(p.paymentReceived ?? 0),
+          paymentMode: p.paymentMode || "Bank Transfer",
+          deliveryDate: p.deliveryDate ? String(p.deliveryDate).slice(0, 10) : "",
+          deliveryAddress: p.deliveryAddress || detail.shippingAddress || "",
+          receiptPath: p.receiptPath || "",
+          receiptName: p.receiptName || "",
+          status: p.status || "ACTIVE",
+          subtotal: Number(p.subtotal ?? 0),
+          products: (p.orders?.[0]?.items || []).map((item) => ({
+            name: item.description || p.name,
+            fabric: item.specifications?.fabric || "",
+            gsm: item.specifications?.gsm || "",
+            color: item.specifications?.color || "Black",
+            sizes: item.specifications?.sizes || [],
+            remarks: item.specifications?.remarks || "",
+            images: item.specifications?.images || [],
+            quantity: Number(item.quantity || 1),
+            unitPrice: Number(item.unitPrice || 0),
+          })),
+        }));
+        setProjects(mappedProjects);
+
+        const mappedPayments = (detail.payments || []).map((pay) => ({
+          id: pay.id,
+          amount: Number(pay.amount || 0),
+          method: pay.method || "Bank Transfer",
+          referenceNumber: pay.referenceNumber || null,
+          paidAt: pay.paidAt || pay.createdAt,
+        }));
+        setPayments(mappedPayments);
+
+        const firstProj = mappedProjects[0];
+        if (firstProj) {
+          setGstPercent(Number(firstProj.gstPercent ?? 18));
+          setDeliveryDate(firstProj.deliveryDate || "");
+          setDeliveryReceiptPath(firstProj.receiptPath || "");
+          setDeliveryReceiptName(firstProj.receiptName || "");
+          setPaymentMode(firstProj.paymentMode || "Bank Transfer");
+        }
+        setPaymentReceived(0);
+      })
+      .catch((err) => {
+        if (!alive) return;
+        const msg = err?.message || "Unable to load client details for editing.";
+        setError(msg);
+        notify.error(msg);
+      })
+      .finally(() => {
+        if (alive) setLoadingClient(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [clientId]);
 
   const productsSubtotal = projects.reduce(
     (sum, p) => sum + (p.subtotal !== undefined
@@ -168,14 +258,17 @@ export default function AddClientProjectView({ onCancel, onSaved }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
-    if (!name.trim() || !phone.trim() || !shippingAddress.trim() || !pinCode.trim()) {
-      setError("Please fill all required Personal Information fields.");
+    if (!name.trim() || !phone.trim() || !shippingAddress.trim()) {
+      const msg = "Please fill all required Personal Information fields.";
+      setError(msg);
+      notify.warning(msg);
       return;
     }
 
     setSaving(true);
     try {
       const sanitizedProjects = projects.map((p) => ({
+        ...(p.id ? { id: p.id } : {}),
         projectCode: p.projectCode,
         name: p.name,
         category: p.category || null,
@@ -208,6 +301,18 @@ export default function AddClientProjectView({ onCancel, onSaved }) {
         })),
       }));
 
+      const extraPayments =
+        isEditMode && Number(paymentReceived || 0) > 0
+          ? [
+              ...payments,
+              {
+                amount: Number(paymentReceived),
+                method: paymentMode || "Bank Transfer",
+                paidAt: new Date().toISOString(),
+              },
+            ]
+          : payments;
+
       const payload = {
         name: name.trim(),
         contactPerson: name.trim(),
@@ -217,10 +322,9 @@ export default function AddClientProjectView({ onCancel, onSaved }) {
         gstNumber: gstNumber.trim() || null,
         shippingAddress: shippingAddress.trim(),
         billingAddress: shippingAddress.trim(),
-        pinCode: pinCode.trim(),
-        isActive: true,
+        pinCode: null,
         projects: sanitizedProjects,
-        payments,
+        payments: extraPayments,
         gstPercent: Number(gstPercent || 0),
         paymentReceived: Number(paymentReceived || 0),
         paymentMode,
@@ -228,13 +332,25 @@ export default function AddClientProjectView({ onCancel, onSaved }) {
         deliveryReceiptPath: deliveryReceiptPath || null,
         deliveryReceiptName: deliveryReceiptName || null,
       };
-      await apiFetch("/sales/clients", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
-      await onSaved?.(name.trim());
+      if (isEditMode) {
+        await apiFetch(`/sales/clients/${clientId}`, {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        });
+        notify.success(`${name.trim()} updated successfully!`);
+        await onSaved?.(name.trim(), true);
+      } else {
+        await apiFetch("/sales/clients", {
+          method: "POST",
+          body: JSON.stringify({ ...payload, isActive: true }),
+        });
+        notify.success(`${name.trim()} saved successfully!`);
+        await onSaved?.(name.trim(), false);
+      }
     } catch (err) {
-      setError(err?.message || "Unable to save client. Please check your inputs.");
+      const msg = err?.message || "Unable to save client. Please check your inputs.";
+      setError(msg);
+      notify.error(msg);
     } finally {
       setSaving(false);
     }
@@ -264,6 +380,16 @@ export default function AddClientProjectView({ onCancel, onSaved }) {
           setProjectModalOpen(false);
         }}
       />
+    );
+  }
+
+  if (loadingClient) {
+    return (
+      <div className="sales-acp-wrap sales-animate-enter">
+        <div className="sales-acp-card" style={{ padding: 24, color: "var(--sales-muted)" }}>
+          Loading client details…
+        </div>
+      </div>
     );
   }
 
@@ -402,37 +528,21 @@ export default function AddClientProjectView({ onCancel, onSaved }) {
               </span>
             </label>
 
-            <div className="sales-acp-addr-row">
-              <label className="sales-acp-field-label">
-                Full Address for Delivery <span className="sales-acp-req">*</span>
-                <span className="sales-acp-input-wrap">
-                  <MapPin size={16} />
-                  <input
-                    required
-                    value={shippingAddress}
-                    onChange={(e) => setShippingAddress(e.target.value)}
-                    placeholder="Enter full address (House No., Area, City, State)"
-                    maxLength={1000}
-                    className="sales-acp-input"
-                  />
-                </span>
-              </label>
-
-              <label className="sales-acp-field-label">
-                PIN Code <span className="sales-acp-req">*</span>
-                <span className="sales-acp-input-wrap">
-                  <Mail size={16} />
-                  <input
-                    required
-                    value={pinCode}
-                    onChange={(e) => setPinCode(e.target.value)}
-                    placeholder="Enter PIN code"
-                    maxLength={20}
-                    className="sales-acp-input"
-                  />
-                </span>
-              </label>
-            </div>
+            <label className="sales-acp-field-label sales-acp-addr-row">
+              Full Address for Delivery <span className="sales-acp-req">*</span>
+              <span className="sales-acp-input-wrap sales-acp-address-wrap">
+                <MapPin size={16} />
+                <textarea
+                  required
+                  rows={2}
+                  value={shippingAddress}
+                  onChange={(e) => setShippingAddress(e.target.value)}
+                  placeholder="Enter full address with pin code..."
+                  maxLength={1000}
+                  className="sales-acp-input sales-acp-address-input"
+                />
+              </span>
+            </label>
           </div>
         </div>
       </section>
@@ -567,7 +677,7 @@ export default function AddClientProjectView({ onCancel, onSaved }) {
                           0
                         );
                   const thumbUrl = p.products.find((item) => item.images?.[0]?.previewUrl)?.images?.[0]?.previewUrl || "";
-                  const categoryLine = [p.productType, p.category].filter(Boolean).join(" • ") || "Custom Project";
+                  const categoryLine = p.category || "Custom Project";
                   const statusLabel = p.status === "DRAFT" ? "Draft" : p.status === "COMPLETED" ? "Completed" : "Active";
 
                   return (
@@ -804,7 +914,13 @@ export default function AddClientProjectView({ onCancel, onSaved }) {
           Cancel
         </button>
         <button type="submit" disabled={saving} className="sales-acp-save-btn sales-tap">
-          {saving ? "Saving Client..." : "Save Client"}
+          {saving
+            ? isEditMode
+              ? "Updating Client..."
+              : "Saving Client..."
+            : isEditMode
+            ? "Update Client"
+            : "Save Client"}
         </button>
       </div>
 
@@ -856,7 +972,7 @@ export default function AddClientProjectView({ onCancel, onSaved }) {
             <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 13.5 }}>
               <div style={{ borderRadius: 12, background: "#f4f8f6", padding: 12 }}>
                 <p style={{ margin: 0 }}>
-                  <strong>Category / Type:</strong> {[viewingProject.productType, viewingProject.category].filter(Boolean).join(" • ") || "—"}
+                  <strong>Category:</strong> {viewingProject.category || "—"}
                 </p>
                 <p style={{ margin: "4px 0 0" }}>
                   <strong>GST:</strong> {viewingProject.gstPercent ?? 18}% ·{" "}

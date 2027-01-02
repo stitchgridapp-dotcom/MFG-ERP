@@ -119,7 +119,7 @@ export async function loginRequest({ email, password }) {
 }
 
 export async function requestPasswordReset(email) {
-  return apiFetch('/auth/password-reset/request', { method: 'POST', body: JSON.stringify({ email }) });
+  return apiFetch('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) });
 }
 
 export async function confirmPasswordReset(token, password) {

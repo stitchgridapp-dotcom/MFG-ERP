@@ -64,9 +64,18 @@ function createEmptyProduct(index) {
 }
 
 function formatInr(n) {
-  return `\u20B9 ${Number(n || 0).toLocaleString("en-IN", {
-    maximumFractionDigits: 2,
-  })}`;
+  const amount = Number(n || 0);
+  if (!Number.isFinite(amount)) return "₹0";
+
+  const compact = (value) =>
+    Number(value.toFixed(2)).toLocaleString("en-IN", {
+      maximumFractionDigits: 2,
+    });
+
+  if (amount >= 10000000) return `₹${compact(amount / 10000000)} Cr`;
+  if (amount >= 100000) return `₹${compact(amount / 100000)} L`;
+
+  return `₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 }
 
 export default function CreateProjectView({
@@ -82,7 +91,6 @@ export default function CreateProjectView({
   );
   const [projectName, setProjectName] = useState(initialProject?.name || "");
   const [category, setCategory] = useState(initialProject?.category || "");
-  const [productType, setProductType] = useState(initialProject?.productType || "");
 
   const [products, setProducts] = useState(() => {
     if (initialProject?.products?.length) {
@@ -271,8 +279,7 @@ export default function CreateProjectView({
     onSaveProject?.({
       projectCode,
       name: projectName.trim(),
-      category: category || null,
-      productType: productType || null,
+      category: category.trim() || null,
       gstPercent: Number(gstPercent || 0),
       subtotal,
       gstAmount,
@@ -347,16 +354,6 @@ export default function CreateProjectView({
               </div>
             </label>
 
-            <label className="sales-cp-f">
-              <span>Product type</span>
-              <div className="sales-cp-in">
-                <input
-                  value={productType}
-                  onChange={(e) => setProductType(e.target.value)}
-                  placeholder="Enter product type"
-                />
-              </div>
-            </label>
           </div>
         </section>
 

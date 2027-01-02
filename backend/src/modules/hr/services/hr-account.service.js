@@ -120,7 +120,7 @@ async function updateMyAccount(auth, input, req) {
 async function changeMyPassword(auth, input, req) {
   if (!passwordStrong(input.newPassword)) {
     throw fail(
-      'New password must be 14–128 characters and include uppercase, lowercase, number, and symbol.',
+      'New password must be 8–128 characters.',
       422
     );
   }
@@ -150,7 +150,7 @@ async function changeMyPassword(auth, input, req) {
       where: { id: auth.userId },
       data: { passwordHash: newHash }
     });
-    await audit(tx, auth.userId, 'PASSWORD_CHANGE', 'User', auth.userId, null, { selfService: true }, req);
+    await audit(tx, auth.userId, 'UPDATE', 'User', auth.userId, null, { action: 'PASSWORD_CHANGE', selfService: true }, req);
   });
 
   return { message: 'Password updated successfully.' };

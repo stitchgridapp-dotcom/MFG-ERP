@@ -405,7 +405,6 @@ export default function SalesOrdersModule({ TextileArt, onWorkspaceRefresh, onAd
               projectCode: entry.projectCode,
               name: entry.name,
               category: entry.category || null,
-              productType: entry.productType || null,
               gstPercent: Number(entry.gstPercent ?? 18),
               paymentReceived: Number(entry.paymentReceived ?? 0),
               paymentMode: entry.paymentMode || null,
@@ -1235,7 +1234,7 @@ export default function SalesOrdersModule({ TextileArt, onWorkspaceRefresh, onAd
                         <h2 className="sales-dord-h2">Project summary</h2>
                         <dl className="sales-dord-dl">
                           <dt>Category</dt>
-                          <dd>{projectDetail.category || projectDetail.productType || "—"}</dd>
+                          <dd>{projectDetail.category || "—"}</dd>
                           <dt>Fabric</dt>
                           <dd>{firstItem.specifications?.fabric || "—"}</dd>
                           <dt>GSM</dt>
@@ -2098,8 +2097,8 @@ export default function SalesOrdersModule({ TextileArt, onWorkspaceRefresh, onAd
                 {projectTab === "details" && (
                   <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 10, fontSize: 13.5 }}>
                     <div className="sales-ord-kv-row">
-                      <span style={{ color: "#516862" }}>Category / Type</span>
-                      <strong>{[projectDetail.productType, projectDetail.category].filter(Boolean).join(" • ") || "—"}</strong>
+                      <span style={{ color: "#516862" }}>Category</span>
+                      <strong>{projectDetail.category || "—"}</strong>
                     </div>
                     <div className="sales-ord-kv-row">
                       <span style={{ color: "#516862" }}>GST</span>

@@ -386,7 +386,12 @@ async function updateEmployee(auth, employeeId, input, req) {
   });
 }
 
-async function getWorkHistory(employeeId) {
+async function getWorkHistory(auth, employeeId) {
+  const emp = await prisma.employee.findUnique({ where: { id: employeeId }, select: { id: true, userId: true } });
+  if (!emp) throw fail('Employee not found.', 404);
+  if (auth && !isHrAdmin(auth) && emp.userId !== auth.userId) {
+    throw fail('Insufficient permission to view another employee work history.', 403);
+  }
   const rows = await prisma.employeeEmploymentHistory.findMany({
     where: { employeeId },
     orderBy: { effectiveDate: 'desc' }

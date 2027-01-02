@@ -382,7 +382,6 @@ model SalesProject {
   projectCode     String              @unique
   name            String
   category        String?
-  productType     String?
   gstPercent      Decimal?            @db.Decimal(5, 2)
   subtotal        Decimal?            @db.Decimal(14, 2)
   gstAmount       Decimal?            @db.Decimal(14, 2)

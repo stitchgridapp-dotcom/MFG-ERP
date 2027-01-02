@@ -1207,9 +1207,26 @@
 
 .sales-acp-addr-row {
   grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-  gap: 12px;
+  display: block;
+}
+
+.sales-acp-address-wrap {
+  min-height: 78px;
+  align-items: flex-start;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.sales-acp-address-wrap > svg {
+  flex: 0 0 auto;
+  margin-top: 3px;
+}
+
+.sales-acp-address-input {
+  min-height: 56px;
+  resize: vertical;
+  line-height: 1.5;
+  padding: 0;
 }
 
 .sales-acp-field-label {
@@ -3788,6 +3805,43 @@
   color: #394844;
 }
 
+.sales-prof-password-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.sales-prof-password-wrap .sales-prof-input {
+  padding-right: 46px;
+}
+
+.sales-prof-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #526b64;
+  cursor: pointer;
+}
+
+.sales-prof-password-toggle:hover {
+  background: #e8f6f1;
+  color: #075e59;
+}
+
+.sales-prof-password-toggle:focus-visible {
+  outline: 2px solid #075e59;
+  outline-offset: 1px;
+}
+
 .sales-prof-toggle-row {
   display: flex;
   align-items: center;
@@ -3867,6 +3921,31 @@
 }
 @media (max-width: 767px) {
   .sales-dt-history-head { display: none; }
+}
+
+/* One shared Daily Tasks section for desktop and mobile. */
+.sales-dt-unified-head {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 18px 0 12px;
+}
+.sales-dt-unified-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+}
+.sales-dt-toolbar-desk,
+.sales-dt-mobile-date-caption {
+  display: none !important;
+}
+@media (max-width: 480px) {
+  .sales-dt-unified-head { align-items: center; }
+  .sales-dt-unified-actions { gap: 7px; }
+  .sales-dt-view-date-btn { min-height: 40px; padding: 0 9px; font-size: 12px; }
 }
 
 /* --- Daily Task History (Numbered Points Desktop & Mobile) --- */

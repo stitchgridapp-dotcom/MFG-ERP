@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Calendar,
-  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -71,7 +70,6 @@ export default function SalesDailyTasksView() {
   const [pagination, setPagination] = useState({ page: 1, pageSize: 10, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [banner, setBanner] = useState("");
   const [overdueDates, setOverdueDates] = useState([]);
 
   const [preset, setPreset] = useState("all");
@@ -146,12 +144,10 @@ export default function SalesDailyTasksView() {
     setError("");
     try {
       const params = new URLSearchParams();
-      params.set("page", String(page));
-      params.set("pageSize", "10");
-      const { from, to } = computeDateRange();
-      if (from) params.set("from", from);
-      if (to) params.set("to", to);
-      if (search.trim()) params.set("search", search.trim());
+      params.set("page", "1");
+      params.set("pageSize", "50");
+      params.set("from", selectedMobileDate);
+      params.set("to", selectedMobileDate);
 
       const res = await apiFetch(`/sales/daily-work-logs?${params.toString()}`);
       setItems(Array.isArray(res?.items) ? res.items : []);
@@ -163,11 +159,22 @@ export default function SalesDailyTasksView() {
     } finally {
       setLoading(false);
     }
-  }, [page, computeDateRange, search]);
+  }, [selectedMobileDate]);
 
   useEffect(() => {
     loadTasks();
     loadReminders();
+  }, [loadTasks, loadReminders]);
+
+  useEffect(() => {
+    const onRealtime = (e) => {
+      if (e?.detail?.event === "sales:daily-work-log:changed") {
+        loadTasks();
+        loadReminders();
+      }
+    };
+    window.addEventListener("mfg-realtime", onRealtime);
+    return () => window.removeEventListener("mfg-realtime", onRealtime);
   }, [loadTasks, loadReminders]);
 
   useEffect(() => {
@@ -247,14 +254,12 @@ export default function SalesDailyTasksView() {
           method: "PATCH",
           body: JSON.stringify({ workDate: formDate, points: cleanedPoints }),
         });
-        setBanner("Daily work entry updated successfully.");
         notify.success("Daily work entry updated successfully.");
       } else {
         await apiFetch("/sales/daily-work-logs", {
           method: "POST",
           body: JSON.stringify({ workDate: formDate, points: cleanedPoints }),
         });
-        setBanner("Daily work entry saved successfully.");
         notify.success("Daily work entry saved successfully.");
       }
       setModalOpen(false);
@@ -278,7 +283,6 @@ export default function SalesDailyTasksView() {
         method: "DELETE",
       });
       setDeletingItem(null);
-      setBanner("Daily work entry deleted.");
       notify.success("Daily work entry deleted.");
       await Promise.all([loadTasks(), loadReminders(), loadMobileTasks()]);
     } catch (err) {
@@ -345,25 +349,6 @@ export default function SalesDailyTasksView() {
             Submit for {new Date(overdueDates[0] + "T12:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}
           </button>
         </section>
-      )}
-
-      {banner && (
-        <div role="status" className="sales-acp-success-banner">
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span className="sales-acp-success-icon">
-              <Check size={16} strokeWidth={2.5} />
-            </span>
-            <p style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{banner}</p>
-          </div>
-          <button
-            type="button"
-            aria-label="Dismiss message"
-            onClick={() => setBanner("")}
-            style={{ border: "none", background: "transparent", color: "#2d5f51", cursor: "pointer" }}
-          >
-            <X size={16} />
-          </button>
-        </div>
       )}
 
       {error && (
@@ -447,33 +432,25 @@ export default function SalesDailyTasksView() {
         </label>
       </div>
 
-      {/* Mobile selected-date heading and calendar picker */}
-      <div className="sales-dt-mobile-history-head">
-        <h2>{selectedMobileDate === todayIso ? "Today's Tasks" : `${formatFullDate(selectedMobileDate)} Tasks`}</h2>
-        <label className="sales-dt-view-date-btn">
-          <Calendar size={16} />
-          <span>View by Date</span>
-          <input
-            type="date"
-            aria-label="View tasks by date"
-            max={todayIso}
-            value={selectedMobileDate}
-            onChange={(event) => setSelectedMobileDate(event.target.value || todayIso)}
-          />
-        </label>
-      </div>
-      <p className="sales-dt-mobile-date-caption">
-        {selectedMobileDate === todayIso
-          ? "Default view – today’s work tasks"
-          : `Showing tasks for ${formatFullDate(selectedMobileDate)}`}
-      </p>
-
-      {/* Desktop history heading */}
-      <div className="sales-dt-history-head">
-        <h2>Daily Task History</h2>
-        <span className="sales-dt-count-pill">
-          {pagination.total} {pagination.total === 1 ? "Task" : "Tasks"}
-        </span>
+      {/* Single daily task view shared by desktop and mobile */}
+      <div className="sales-dt-mobile-history-head sales-dt-unified-head">
+        <h2>Daily Tasks</h2>
+        <div className="sales-dt-unified-actions">
+          <span className="sales-dt-count-pill">
+            {items.length} {items.length === 1 ? "Task" : "Tasks"}
+          </span>
+          <label className="sales-dt-view-date-btn">
+            <Calendar size={16} />
+            <span>View by Date</span>
+            <input
+              type="date"
+              aria-label="View tasks by date"
+              max={todayIso}
+              value={selectedMobileDate}
+              onChange={(event) => setSelectedMobileDate(event.target.value || todayIso)}
+            />
+          </label>
+        </div>
       </div>
 
       {/* Desktop Report Cards */}
@@ -484,7 +461,7 @@ export default function SalesDailyTasksView() {
           </div>
         ) : items.length === 0 ? (
           <div className="sales-dt-desk-card" style={{ color: "#516862" }}>
-            No daily work entries found. Click &ldquo;+ Add Daily Task&rdquo; to log your work.
+            No tasks were added for {formatFullDate(selectedMobileDate)}. Click &ldquo;+ Add Daily Task&rdquo; to add your work.
           </div>
         ) : (
           items.map((item) => {

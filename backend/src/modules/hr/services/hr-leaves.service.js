@@ -1,6 +1,7 @@
 'use strict';
 
 const { prisma } = require('../../../config/prisma');
+const { emitToModule, emitToUser } = require('../../realtime/socket');
 const {
   audit,
   buildPaginationMeta,
@@ -214,7 +215,7 @@ async function submitLeaveRequest(auth, input, req) {
 }
 
 async function decideLeaveRequest(auth, leaveId, decision, remarks, req) {
-  return prisma.$transaction(async (tx) => {
+  const { updated, employeeUserId, leaveTypeName, days } = await prisma.$transaction(async (tx) => {
     const reqRow = await tx.leaveRequest.findUnique({
       where: { id: leaveId },
       include: { employee: true, leaveType: true }
@@ -235,15 +236,15 @@ async function decideLeaveRequest(auth, leaveId, decision, remarks, req) {
       }
     });
 
-    const days = Number(reqRow.totalDays);
+    const d = Number(reqRow.totalDays);
 
     if (decision === 'APPROVED') {
       if (balance) {
         await tx.employeeLeaveBalance.update({
           where: { id: balance.id },
           data: {
-            pending: { decrement: days },
-            used: { increment: days }
+            pending: { decrement: d },
+            used: { increment: d }
           }
         });
       }
@@ -253,7 +254,7 @@ async function decideLeaveRequest(auth, leaveId, decision, remarks, req) {
           leaveTypeId: reqRow.leaveTypeId,
           year,
           type: 'DEBIT',
-          days,
+          days: d,
           reason: `Leave approved (${reqRow.leaveType.name})`,
           referenceId: reqRow.id,
           createdById: auth.userId
@@ -264,14 +265,14 @@ async function decideLeaveRequest(auth, leaveId, decision, remarks, req) {
         await tx.employeeLeaveBalance.update({
           where: { id: balance.id },
           data: {
-            pending: { decrement: days },
-            available: { increment: days }
+            pending: { decrement: d },
+            available: { increment: d }
           }
         });
       }
     }
 
-    const updated = await tx.leaveRequest.update({
+    const upd = await tx.leaveRequest.update({
       where: { id: leaveId },
       data: {
         status: decision,
@@ -293,7 +294,7 @@ async function decideLeaveRequest(auth, leaveId, decision, remarks, req) {
       reqRow.employee.userId,
       `LEAVE_${decision}`,
       `Leave request ${decision.toLowerCase().replace('_', ' ')}`,
-      `Your ${reqRow.leaveType.name} request (${days} days) was updated to ${decision}.`,
+      `Your ${reqRow.leaveType.name} request (${d} days) was updated to ${decision}.`,
       { leaveRequestId: leaveId }
     );
 
@@ -308,8 +309,23 @@ async function decideLeaveRequest(auth, leaveId, decision, remarks, req) {
       req
     );
 
-    return clean(updated);
+    return {
+      updated: clean(upd),
+      employeeUserId: reqRow.employee.userId,
+      leaveTypeName: reqRow.leaveType.name,
+      days: d
+    };
   });
+  if (employeeUserId) {
+    emitToUser(employeeUserId, 'hr:leave:changed', { leaveId, status: decision });
+    emitToUser(employeeUserId, 'notification:new', {
+      type: `LEAVE_${decision}`,
+      title: `Leave request ${decision.toLowerCase().replace('_', ' ')}`,
+      message: `${leaveTypeName} (${days} days)`
+    });
+  }
+  emitToModule('hr', 'hr:leave:changed', { leaveId, status: decision });
+  return updated;
 }
 
 async function getLeaveSummary(auth) {

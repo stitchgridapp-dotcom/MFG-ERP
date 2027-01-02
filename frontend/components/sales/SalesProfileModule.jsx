@@ -9,6 +9,8 @@ import {
   Camera,
   Check,
   ChevronRight,
+  Eye,
+  EyeOff,
   KeyRound,
   Lock,
   LogOut,
@@ -98,6 +100,9 @@ export default function SalesProfileModule({ onProfileUpdated, onModeChange }) {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [modalBusy, setModalBusy] = useState(false);
   const [modalError, setModalError] = useState("");
   const [prefsDraft, setPrefsDraft] = useState({
@@ -762,35 +767,71 @@ export default function SalesProfileModule({ onProfileUpdated, onModeChange }) {
               <form onSubmit={handleChangePassword} className="sales-prof-modal-body">
                 <label className="sales-prof-modal-field">
                   <span>Current Password</span>
-                  <input
-                    type="password"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    className="sales-prof-input"
-                    required
-                  />
+                  <div className="sales-prof-password-wrap">
+                    <input
+                      type={showCurrentPassword ? "text" : "password"}
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      className="sales-prof-input"
+                      autoComplete="current-password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="sales-prof-password-toggle"
+                      onClick={() => setShowCurrentPassword((value) => !value)}
+                      aria-label={showCurrentPassword ? "Hide current password" : "Show current password"}
+                      aria-pressed={showCurrentPassword}
+                    >
+                      {showCurrentPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+                    </button>
+                  </div>
                 </label>
                 <label className="sales-prof-modal-field">
                   <span>New Password (min 8 characters)</span>
-                  <input
-                    type="password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    className="sales-prof-input"
-                    minLength={8}
-                    required
-                  />
+                  <div className="sales-prof-password-wrap">
+                    <input
+                      type={showNewPassword ? "text" : "password"}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className="sales-prof-input"
+                      autoComplete="new-password"
+                      minLength={8}
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="sales-prof-password-toggle"
+                      onClick={() => setShowNewPassword((value) => !value)}
+                      aria-label={showNewPassword ? "Hide new password" : "Show new password"}
+                      aria-pressed={showNewPassword}
+                    >
+                      {showNewPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+                    </button>
+                  </div>
                 </label>
                 <label className="sales-prof-modal-field">
                   <span>Confirm New Password</span>
-                  <input
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="sales-prof-input"
-                    minLength={8}
-                    required
-                  />
+                  <div className="sales-prof-password-wrap">
+                    <input
+                      type={showConfirmPassword ? "text" : "password"}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      className="sales-prof-input"
+                      autoComplete="new-password"
+                      minLength={8}
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="sales-prof-password-toggle"
+                      onClick={() => setShowConfirmPassword((value) => !value)}
+                      aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                      aria-pressed={showConfirmPassword}
+                    >
+                      {showConfirmPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+                    </button>
+                  </div>
                 </label>
                 <div className="sales-prof-modal-footer">
                   <button

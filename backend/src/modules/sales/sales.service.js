@@ -5,6 +5,7 @@ const { prisma } = require('../../config/prisma');
 const { env } = require('../../config/env');
 const { supabaseAdmin } = require('../../config/supabase');
 const storage = require('../../services/storage.service');
+const { emitToModule, emitToUser } = require('../realtime/socket');
 
 const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 const clean = (v) =>
@@ -253,7 +254,6 @@ async function createClient(actorUserId, input, req) {
           projectCode: finalProjectCode,
           name: p.name,
           category: p.category || null,
-          productType: p.productType || null,
           gstPercent,
           subtotal,
           gstAmount,
@@ -393,13 +393,208 @@ async function createClient(actorUserId, input, req) {
 }
 
 async function updateClient(actorUserId, id, input, req, auth) {
+  const {
+    projects,
+    payments,
+    gstPercent: _clientGstPercent,
+    paymentReceived: _clientPaymentReceived,
+    paymentMode: _clientPaymentMode,
+    deliveryDate: _clientDeliveryDate,
+    deliveryReceiptPath: _clientDeliveryReceiptPath,
+    deliveryReceiptName: _clientDeliveryReceiptName,
+    ...clientData
+  } = input;
+
   return prisma.$transaction(async (tx) => {
     const before = await tx.client.findUnique({ where: { id } });
     if (!before) throw fail('Client not found.', 404);
     if (auth && !isTeamWideSales(auth) && before.assignedToId !== actorUserId) {
       throw fail('Insufficient permission to update this client.', 403);
     }
-    const after = await tx.client.update({ where: { id }, data: input });
+
+    const clientPatch = { ...clientData };
+    if (clientPatch.shippingAddress !== undefined && clientPatch.billingAddress === undefined) {
+      clientPatch.billingAddress = clientPatch.shippingAddress;
+    }
+    const after = Object.keys(clientPatch).length > 0
+      ? await tx.client.update({ where: { id }, data: clientPatch })
+      : before;
+
+    if (Array.isArray(projects)) {
+      const existingProjects = await tx.salesProject.findMany({
+        where: { clientId: id },
+        include: { orders: { orderBy: { createdAt: 'asc' }, take: 1 } }
+      });
+      const existingById = new Map(existingProjects.map((ep) => [ep.id, ep]));
+
+      for (let i = 0; i < projects.length; i += 1) {
+        const p = projects[i];
+        const totalQty = p.products.reduce((s, item) => s + Number(item.quantity || 0), 0);
+        const subtotal = p.products.reduce((s, item) => s + Number(item.quantity || 0) * Number(item.unitPrice || 0), 0);
+        const gstPercent = Number(p.gstPercent ?? 18);
+        const gstAmount = Math.round(((subtotal * gstPercent) / 100) * 100) / 100;
+        const grandTotal = Math.round((subtotal + gstAmount) * 100) / 100;
+        const paymentReceived = Math.max(0, Number(p.paymentReceived ?? 0));
+        const paymentPending = Math.max(0, Math.round((grandTotal - paymentReceived) * 100) / 100);
+
+        const mappedItems = p.products.map((prod, idx) => {
+          const qty = Number(prod.quantity || 1);
+          const unitPrice = Number(prod.unitPrice || 0);
+          return {
+            description: prod.name || p.name || `Product ${idx + 1}`,
+            sku: p.projectCode ? `${p.projectCode}-P${idx + 1}` : null,
+            quantity: qty,
+            unit: 'pcs',
+            unitPrice,
+            lineTotal: Math.round(qty * unitPrice * 100) / 100,
+            specifications: {
+              fabric: prod.fabric || null,
+              gsm: prod.gsm || null,
+              color: prod.color || null,
+              sizes: prod.sizes || [],
+              remarks: prod.remarks || null,
+              images: (prod.images || []).map((img) => ({
+                storagePath: img.storagePath,
+                fileName: img.fileName,
+                mimeType: img.mimeType || 'image/jpeg'
+              }))
+            }
+          };
+        });
+
+        if (p.id && existingById.has(p.id)) {
+          const existingProj = existingById.get(p.id);
+          await tx.salesProject.update({
+            where: { id: existingProj.id },
+            data: {
+              name: p.name,
+              category: p.category || null,
+              gstPercent,
+              subtotal,
+              gstAmount,
+              grandTotal,
+              paymentReceived,
+              paymentPending,
+              paymentMode: p.paymentMode || null,
+              deliveryDate: p.deliveryDate || null,
+              deliveryAddress: p.deliveryAddress || after.shippingAddress || null,
+              receiptPath: p.receiptPath || null,
+              receiptName: p.receiptName || null,
+              status: p.status || existingProj.status || 'ACTIVE'
+            }
+          });
+
+          const primaryOrder = existingProj.orders?.[0];
+          if (primaryOrder) {
+            await tx.salesOrder.update({
+              where: { id: primaryOrder.id },
+              data: {
+                title: p.name,
+                quantity: Math.max(1, totalQty),
+                amount: grandTotal,
+                deliveryAddress: p.deliveryAddress || after.shippingAddress || null,
+                expectedDelivery: p.deliveryDate || null
+              }
+            });
+            await tx.salesOrderItem.deleteMany({ where: { orderId: primaryOrder.id } });
+            await tx.salesOrderItem.createMany({
+              data: mappedItems.map((it) => ({ ...it, orderId: primaryOrder.id }))
+            });
+          } else {
+            const ordSuffix = `${Date.now().toString(36).toUpperCase()}-${i + 1}`;
+            await tx.salesOrder.create({
+              data: {
+                orderNumber: `ORD-${ordSuffix}`,
+                clientId: id,
+                projectId: existingProj.id,
+                title: p.name,
+                quantity: Math.max(1, totalQty),
+                amount: grandTotal,
+                currency: 'INR',
+                status: 'ACTIVE',
+                deliveryAddress: p.deliveryAddress || after.shippingAddress || null,
+                expectedDelivery: p.deliveryDate || null,
+                createdById: actorUserId,
+                items: { create: mappedItems }
+              }
+            });
+          }
+        } else {
+          const suffix = `${Date.now().toString(36).toUpperCase()}-${i + 1}`;
+          const baseCode = (p.projectCode && p.projectCode.trim()) || `PRJ-${new Date().getFullYear()}-${String(existingProjects.length + i + 1).padStart(4, '0')}`;
+          const dupCode = await tx.salesProject.findUnique({ where: { projectCode: baseCode }, select: { id: true } });
+          const finalProjectCode = dupCode ? `${baseCode}-${suffix.slice(-4)}` : baseCode;
+
+          const createdProj = await tx.salesProject.create({
+            data: {
+              projectCode: finalProjectCode,
+              clientId: id,
+              name: p.name,
+              category: p.category || null,
+              gstPercent,
+              subtotal,
+              gstAmount,
+              grandTotal,
+              paymentReceived,
+              paymentPending,
+              paymentMode: p.paymentMode || null,
+              deliveryDate: p.deliveryDate || null,
+              deliveryAddress: p.deliveryAddress || after.shippingAddress || null,
+              receiptPath: p.receiptPath || null,
+              receiptName: p.receiptName || null,
+              status: p.status || 'ACTIVE',
+              stages: {
+                create: DEFAULT_PROJECT_STAGES.map((st) => ({
+                  stageKey: st.stageKey,
+                  stageLabel: st.stageLabel,
+                  sortOrder: st.sortOrder,
+                  status: 'PENDING',
+                  progressPercent: 0
+                }))
+              }
+            }
+          });
+
+          await tx.salesOrder.create({
+            data: {
+              orderNumber: `ORD-${suffix}`,
+              clientId: id,
+              projectId: createdProj.id,
+              title: p.name,
+              quantity: Math.max(1, totalQty),
+              amount: grandTotal,
+              currency: 'INR',
+              status: 'ACTIVE',
+              deliveryAddress: p.deliveryAddress || after.shippingAddress || null,
+              expectedDelivery: p.deliveryDate || null,
+              createdById: actorUserId,
+              items: { create: mappedItems }
+            }
+          });
+        }
+      }
+    }
+
+    if (Array.isArray(payments)) {
+      for (const pay of payments) {
+        if (!pay.id && Number(pay.amount || 0) > 0) {
+          await tx.payment.create({
+            data: {
+              direction: 'INCOMING',
+              partyType: 'CLIENT',
+              partyId: id,
+              amount: Number(pay.amount),
+              method: pay.method || _clientPaymentMode || 'Bank Transfer',
+              referenceNumber: pay.referenceNumber || null,
+              paidAt: pay.paidAt || new Date(),
+              notes: pay.notes || null,
+              createdById: actorUserId
+            }
+          });
+        }
+      }
+    }
+
     await tx.auditLog.create({
       data: {
         actorUserId,
@@ -502,8 +697,42 @@ async function getClientById(auth, id) {
   }, 0);
   const totalPaid = payments.reduce((sum, pay) => sum + Number(pay.amount || 0), 0);
   const pendingAmount = Math.max(0, Math.round((totalValue - totalPaid) * 100) / 100);
+
+  const enrichedProjects = await Promise.all(
+    client.projects.map(async (proj) => ({
+      ...proj,
+      orders: await Promise.all(
+        (proj.orders || []).map(async (ord) => ({
+          ...ord,
+          items: await Promise.all(
+            (ord.items || []).map(async (it) => {
+              const specs = it.specifications && typeof it.specifications === 'object' ? it.specifications : {};
+              const imgs = Array.isArray(specs.images) ? specs.images : [];
+              const hydratedImgs = await Promise.all(
+                imgs.map(async (img) => {
+                  if (!img?.storagePath) return img;
+                  try {
+                    const signed = await storage.createSignedDownloadUrl(img.storagePath, 3600);
+                    return { ...img, previewUrl: signed.signedUrl || '' };
+                  } catch {
+                    return img;
+                  }
+                })
+              );
+              return {
+                ...it,
+                specifications: { ...specs, images: hydratedImgs }
+              };
+            })
+          )
+        }))
+      )
+    }))
+  );
+
   return clean({
     ...client,
+    projects: enrichedProjects,
     payments,
     paymentSummary: { totalValue, totalPaid, pendingAmount }
   });
@@ -534,7 +763,6 @@ async function createProjectForClient(actorUserId, clientId, input, req, auth) {
         projectCode: finalProjectCode,
         name: input.name,
         category: input.category || null,
-        productType: input.productType || null,
         gstPercent,
         subtotal,
         gstAmount,
@@ -657,7 +885,6 @@ async function updateProject(actorUserId, projectId, input, req, auth) {
       data: {
         name: input.name,
         category: input.category ?? before.category,
-        productType: input.productType ?? before.productType,
         gstPercent,
         subtotal,
         gstAmount,
@@ -1020,7 +1247,7 @@ function formatWorkLog(log) {
 
 async function createDailyWorkLog(auth, input, req) {
   const employee = await resolveSalesEmployee(auth);
-  return prisma.$transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     const workDate = parseWorkDate(input.workDate);
     const existing = await tx.salesDailyWorkLog.findFirst({ where: { employeeId: employee.id, workDate }, select: { id: true } });
     if (existing) throw fail('A daily work report already exists for this date. Please edit the existing report.', 409);
@@ -1054,6 +1281,14 @@ async function createDailyWorkLog(auth, input, req) {
     });
     return formatWorkLog(log);
   });
+  emitToModule('hr', 'sales:daily-work-log:changed', {
+    action: 'CREATED',
+    logId: created.id,
+    employeeName: employee.fullName,
+    workDate: input.workDate
+  });
+  emitToUser(auth.userId, 'sales:daily-work-log:changed', { action: 'CREATED', logId: created.id });
+  return created;
 }
 
 const DEFAULT_PROJECT_STAGES = [
@@ -1542,7 +1777,7 @@ async function updateMyDailyWorkLog(auth, id, input, req) {
 
 async function deleteMyDailyWorkLog(auth, id, req) {
   const employee = await resolveSalesEmployee(auth);
-  return prisma.$transaction(async (tx) => {
+  const res = await prisma.$transaction(async (tx) => {
     const before = await tx.salesDailyWorkLog.findUnique({ where: { id } });
     if (!before) throw fail('Daily work log not found.', 404);
     if (before.employeeId !== employee.id) {
@@ -1562,6 +1797,9 @@ async function deleteMyDailyWorkLog(auth, id, req) {
     });
     return { id, deleted: true };
   });
+  emitToModule('hr', 'sales:daily-work-log:changed', { action: 'DELETED', logId: id });
+  emitToUser(auth.userId, 'sales:daily-work-log:changed', { action: 'DELETED', logId: id });
+  return res;
 }
 
 async function createOrder(actorUserId, input, req) {
