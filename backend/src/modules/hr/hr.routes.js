@@ -317,33 +317,33 @@ router.post('/exits/resignations/:resignationId/settlement-status', requireAnyPe
 }));
 
 // --- Daily Tasks & Work Reports ---
-router.get('/tasks/summary', requireAnyPermission('hr.tasks.view', 'tasks.read'), wrap(async (req, res) => {
+router.get('/tasks/summary', requireAnyPermission('hr.tasks.view', 'hr.tasks.manage', 'hr.read', 'tasks.read'), wrap(async (req, res) => {
   res.json({ success: true, data: await tasksReportsSvc.getTasksSummary(req.auth) });
 }));
-router.get('/tasks', requireAnyPermission('hr.tasks.view', 'tasks.read'), wrap(async (req, res) => {
+router.get('/tasks', requireAnyPermission('hr.tasks.view', 'hr.tasks.manage', 'hr.read', 'tasks.read'), wrap(async (req, res) => {
   res.json({ success: true, data: await tasksReportsSvc.listTasks(req.auth, req.query) });
 }));
-router.post('/tasks', requireAnyPermission('hr.tasks.create', 'hr.tasks.manage', 'tasks.write'), wrap(async (req, res) => {
+router.post('/tasks', requireAnyPermission('hr.tasks.create', 'hr.tasks.manage', 'hr.write', 'tasks.write'), wrap(async (req, res) => {
   res.status(201).json({ success: true, data: await tasksReportsSvc.createTask(req.auth, s.hrTaskCreateSchema.parse(req.body), req) });
 }));
-router.get('/tasks/:taskId', requireAnyPermission('hr.tasks.view', 'tasks.read'), wrap(async (req, res) => {
+router.get('/tasks/:taskId', requireAnyPermission('hr.tasks.view', 'hr.tasks.manage', 'hr.read', 'tasks.read'), wrap(async (req, res) => {
   res.json({ success: true, data: await tasksReportsSvc.getTaskDetail(req.auth, s.uuid.parse(req.params.taskId)) });
 }));
-router.patch('/tasks/:taskId', requireAnyPermission('hr.tasks.manage', 'tasks.write'), wrap(async (req, res) => {
+router.patch('/tasks/:taskId', requireAnyPermission('hr.tasks.manage', 'hr.write', 'tasks.write'), wrap(async (req, res) => {
   res.json({ success: true, data: await tasksReportsSvc.updateTask(req.auth, s.uuid.parse(req.params.taskId), s.hrTaskUpdateSchema.parse(req.body), req) });
 }));
-router.post('/tasks/:taskId/comments', requireAnyPermission('hr.tasks.view', 'tasks.read'), wrap(async (req, res) => {
+router.post('/tasks/:taskId/comments', requireAnyPermission('hr.tasks.view', 'hr.tasks.manage', 'hr.read', 'tasks.read'), wrap(async (req, res) => {
   const { body } = z.object({ body: z.string().trim().min(1).max(2000) }).parse(req.body);
   res.status(201).json({ success: true, data: await tasksReportsSvc.addTaskComment(req.auth, s.uuid.parse(req.params.taskId), body) });
 }));
 
-router.get('/work-reports', requireAnyPermission('hr.tasks.view', 'hr.tasks.review', 'tasks.read'), wrap(async (req, res) => {
+router.get('/work-reports', requireAnyPermission('hr.tasks.view', 'hr.tasks.review', 'hr.tasks.manage', 'hr.read', 'tasks.read'), wrap(async (req, res) => {
   res.json({ success: true, data: await tasksReportsSvc.listWorkReports(req.auth, req.query) });
 }));
-router.get('/work-reports/:reportId', requireAnyPermission('hr.tasks.view', 'hr.tasks.review', 'tasks.read'), wrap(async (req, res) => {
+router.get('/work-reports/:reportId', requireAnyPermission('hr.tasks.view', 'hr.tasks.review', 'hr.tasks.manage', 'hr.read', 'tasks.read'), wrap(async (req, res) => {
   res.json({ success: true, data: await tasksReportsSvc.getWorkReportDetail(req.auth, s.uuid.parse(req.params.reportId)) });
 }));
-router.post('/work-reports', requireAnyPermission('hr.tasks.view', 'tasks.write'), wrap(async (req, res) => {
+router.post('/work-reports', requireAnyPermission('hr.tasks.view', 'hr.tasks.manage', 'hr.write', 'tasks.write'), wrap(async (req, res) => {
   res.status(201).json({ success: true, data: await tasksReportsSvc.submitWorkReport(req.auth, s.workReportCreateSchema.parse(req.body), req) });
 }));
 router.post('/work-reports/:reportId/review', requireAnyPermission('hr.tasks.review', 'hr.tasks.manage'), wrap(async (req, res) => {
@@ -356,21 +356,21 @@ router.post('/work-reports/:reportId/request-update', requireAnyPermission('hr.t
 }));
 
 // --- Sales Daily Work Logs (Read-only for HR) ---
-router.get('/sales-daily-work-logs', requireAnyPermission('hr.tasks.view', 'hr.tasks.review', 'tasks.read'), wrap(async (req, res) => {
+router.get('/sales-daily-work-logs', requireAnyPermission('hr.tasks.view', 'hr.tasks.review', 'hr.tasks.manage', 'hr.read', 'tasks.read'), wrap(async (req, res) => {
   res.json({ success: true, data: await tasksReportsSvc.listSalesDailyWorkLogsForHr(req.auth, req.query) });
 }));
-router.get('/sales-daily-work-logs/:id', requireAnyPermission('hr.tasks.view', 'hr.tasks.review', 'tasks.read'), wrap(async (req, res) => {
+router.get('/sales-daily-work-logs/:id', requireAnyPermission('hr.tasks.view', 'hr.tasks.review', 'hr.tasks.manage', 'hr.read', 'tasks.read'), wrap(async (req, res) => {
   res.json({ success: true, data: await tasksReportsSvc.getSalesDailyWorkLogDetailForHr(req.auth, s.uuid.parse(req.params.id)) });
 }));
 
 // --- Reports, Notifications, Settings ---
-router.get('/reports/:kind', requireAnyPermission('hr.reports.view', 'reports.read'), wrap(async (req, res) => {
+router.get('/reports/:kind', requireAnyPermission('hr.reports.view', 'hr.read', 'reports.read'), wrap(async (req, res) => {
   res.json({ success: true, data: await tasksReportsSvc.getHrReport(req.params.kind, req.query) });
 }));
-router.get('/notifications', requireAnyPermission('hr.notifications.view', 'notifications.read'), wrap(async (req, res) => {
+router.get('/notifications', requireAnyPermission('hr.notifications.view', 'hr.read', 'notifications.read'), wrap(async (req, res) => {
   res.json({ success: true, data: await tasksReportsSvc.listNotifications(req.auth) });
 }));
-router.post('/notifications/read-all', requireAnyPermission('hr.notifications.view', 'notifications.read'), wrap(async (req, res) => {
+router.post('/notifications/read-all', requireAnyPermission('hr.notifications.view', 'hr.read', 'notifications.read'), wrap(async (req, res) => {
   res.json({ success: true, data: await tasksReportsSvc.markAllNotificationsRead(req.auth) });
 }));
 router.get('/settings', requireAnyPermission('hr.settings.manage', 'hr.read'), wrap(async (req, res) => {

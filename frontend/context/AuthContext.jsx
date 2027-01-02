@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { API_BASE_URL, getSession, loginRequest, logoutRequest } from "@/lib/api";
+import { API_BASE_URL, clearSession, getSession, loginRequest, logoutRequest, refreshAccessToken, setSession } from "@/lib/api";
 import { hasPermission as checkPermission } from "@/lib/auth";
 import { notify } from "@/lib/toast";
 import { connectRealtime, disconnectRealtime } from "@/lib/realtime";
@@ -30,6 +30,26 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     let alive = true;
     const initialize = async () => {
+      const legacy = getSession();
+      if (legacy?.accessToken) {
+        try {
+          const freshProfile = await loadErpProfile(legacy.accessToken);
+          setSession({ ...legacy, user: freshProfile });
+          if (alive) setUser(freshProfile);
+          if (alive) setLoading(false);
+          return;
+        } catch {
+          try {
+            const refreshed = await refreshAccessToken();
+            if (alive) setUser(refreshed.user);
+            if (alive) setLoading(false);
+            return;
+          } catch {
+            clearSession();
+          }
+        }
+      }
+
       const { data: { session } } = await supabase.auth.getSession();
       if (session?.access_token) {
         try {
@@ -39,9 +59,8 @@ export function AuthProvider({ children }) {
           await supabase.auth.signOut();
           if (alive) setUser(null);
         }
-      } else {
-        const legacy = getSession();
-        if (legacy?.accessToken && legacy?.user && alive) setUser(legacy.user);
+      } else if (alive) {
+        setUser(null);
       }
       if (alive) setLoading(false);
     };
@@ -50,10 +69,13 @@ export function AuthProvider({ children }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (!alive) return;
       if (!session?.access_token) {
-        setUser(null);
+        if (!getSession()?.accessToken) {
+          setUser(null);
+        }
         return;
       }
       try {
+        clearSession();
         const profile = await loadErpProfile(session.access_token);
         if (alive) setUser(profile);
       } catch {
@@ -75,6 +97,7 @@ export function AuthProvider({ children }) {
     });
     if (!error && data.session?.access_token) {
       try {
+        clearSession();
         const profile = await loadErpProfile(data.session.access_token);
         setUser(profile);
         return profile;
@@ -87,6 +110,7 @@ export function AuthProvider({ children }) {
     // Transitional fallback keeps existing employees working until their
     // Supabase identities have been provisioned and linked to ERP profiles.
     try {
+      await supabase.auth.signOut().catch(() => null);
       const legacySession = await loginRequest({ email, password });
       setUser(legacySession.user);
       return legacySession.user;

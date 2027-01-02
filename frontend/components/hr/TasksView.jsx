@@ -147,7 +147,7 @@ export default function TasksView({ view = "today", employeeId = null }) {
       const [reps, depts, salesLogsRes] = await Promise.all([
         apiFetch(`/hr/work-reports?${params.toString()}`),
         apiFetch("/hr/departments"),
-        apiFetch(`/hr/sales-daily-work-logs?${params.toString()}`).catch(() => ({ items: [] }))
+        apiFetch(`/hr/sales-daily-work-logs?${params.toString()}`)
       ]);
 
       const deptList = Array.isArray(depts) ? depts : [];

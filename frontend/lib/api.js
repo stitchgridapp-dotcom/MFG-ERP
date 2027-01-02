@@ -151,7 +151,7 @@ export async function logoutRequest() {
 export async function apiFetch(path, options = {}) {
   const session = getSession();
   const { data: { session: supabaseSession } } = await supabase.auth.getSession();
-  const accessToken = supabaseSession?.access_token || session?.accessToken;
+  const accessToken = session?.accessToken || supabaseSession?.access_token;
   const headers = new Headers(options.headers || {});
   if (!headers.has("Content-Type") && options.body && !(options.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
