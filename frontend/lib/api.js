@@ -64,8 +64,12 @@ export async function refreshAccessToken() {
 
     const payload = await res.json().catch(() => ({}));
     if (!res.ok || payload.success !== true || !payload.data?.accessToken) {
-      clearSession();
-      throw new Error(payload.message || "Session expired. Please sign in again.");
+      if (res.status === 401 || res.status === 403) {
+        clearSession();
+      }
+      const err = new Error(payload.message || "Session expired. Please sign in again.");
+      err.status = res.status;
+      throw err;
     }
 
     const nextSession = {

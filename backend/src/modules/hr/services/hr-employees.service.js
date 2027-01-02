@@ -386,17 +386,269 @@ async function updateEmployee(auth, employeeId, input, req) {
   });
 }
 
-async function getWorkHistory(auth, employeeId) {
-  const emp = await prisma.employee.findUnique({ where: { id: employeeId }, select: { id: true, userId: true } });
+function resolveDateCutoff(range) {
+  const key = String(range || '30d').toLowerCase();
+  if (key === 'all') return null;
+  const days = key === '7d' ? 7 : key === '90d' ? 90 : 30;
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() - days);
+  d.setUTCHours(0, 0, 0, 0);
+  return d;
+}
+
+async function getWorkHistory(auth, employeeId, query = {}) {
+  const emp = await prisma.employee.findUnique({
+    where: { id: employeeId },
+    include: {
+      department: { select: { id: true, code: true, name: true } },
+      designationRef: { select: { id: true, title: true } }
+    }
+  });
   if (!emp) throw fail('Employee not found.', 404);
   if (auth && !isHrAdmin(auth) && emp.userId !== auth.userId) {
     throw fail('Insufficient permission to view another employee work history.', 403);
   }
-  const rows = await prisma.employeeEmploymentHistory.findMany({
-    where: { employeeId },
-    orderBy: { effectiveDate: 'desc' }
+
+  const rangeKey = ['7d', '30d', '90d', 'all'].includes(String(query.range || '').toLowerCase())
+    ? String(query.range).toLowerCase()
+    : '30d';
+  const cutoff = resolveDateCutoff(rangeKey);
+  const now = new Date();
+
+  const [employmentHistory, rawClients, dailyTasks] = await Promise.all([
+    prisma.employeeEmploymentHistory.findMany({
+      where: { employeeId },
+      orderBy: { effectiveDate: 'desc' }
+    }),
+    emp.userId
+      ? prisma.client.findMany({
+          where: {
+            isActive: true,
+            ...(cutoff ? { createdAt: { gte: cutoff } } : {}),
+            OR: [
+              { assignedToId: emp.userId },
+              { projects: { some: { OR: [{ assignedToId: emp.userId }, { createdById: emp.userId }] } } }
+            ]
+          },
+          include: {
+            projects: {
+              where: { status: { not: 'CANCELLED' } },
+              include: {
+                stages: { orderBy: { sortOrder: 'asc' } },
+                orders: {
+                  where: { status: { not: 'CANCELLED' } },
+                  orderBy: { createdAt: 'asc' }
+                }
+              },
+              orderBy: { createdAt: 'desc' }
+            },
+            followUps: {
+              orderBy: { scheduledAt: 'desc' },
+              take: 15
+            }
+          },
+          orderBy: { createdAt: 'desc' }
+        })
+      : Promise.resolve([]),
+    emp.userId
+      ? prisma.dailyTask.findMany({
+          where: {
+            assigneeId: emp.userId,
+            status: { not: 'CANCELLED' },
+            ...(cutoff ? { createdAt: { gte: cutoff } } : {})
+          },
+          orderBy: { createdAt: 'desc' }
+        })
+      : Promise.resolve([])
+  ]);
+
+  let totalProjects = 0;
+  let totalOrders = 0;
+  let totalStageTasks = 0;
+  let completedStageTasks = 0;
+  let pendingStageTasks = 0;
+  let inProgressStageTasks = 0;
+  let overdueProjects = 0;
+
+  const formattedClients = rawClients.map((client) => {
+    const clientCode = `MC-CL-${String(client.id).slice(0, 4).toUpperCase()}`;
+    const updates = [];
+
+    const formattedProjects = (client.projects || []).map((proj) => {
+      const stages = proj.stages || [];
+      const orders = proj.orders || [];
+      totalProjects += 1;
+      totalOrders += orders.length;
+
+      const stageCount = stages.length;
+      const compCount = stages.filter((s) => s.status === 'COMPLETED').length;
+      const progCount = stages.filter((s) => s.status === 'IN_PROGRESS').length;
+      const pendCount = stageCount - compCount;
+
+      const pctSum = stages.reduce((sum, s) => {
+        if (s.status === 'COMPLETED') return sum + 100;
+        if (s.status === 'IN_PROGRESS') return sum + Math.max(1, Math.min(99, Number(s.progressPercent || 50)));
+        return sum;
+      }, 0);
+      const progressPercent =
+        proj.status === 'COMPLETED'
+          ? 100
+          : stageCount > 0
+          ? Math.round(pctSum / stageCount)
+          : 0;
+
+      const allCompleted = (stageCount > 0 && compCount === stageCount) || proj.status === 'COMPLETED';
+      const anyActive = progCount > 0 || compCount > 0;
+      const derivedStatus = allCompleted ? 'Completed' : anyActive ? 'In Progress' : 'Pending';
+      const currentStage = allCompleted
+        ? 'Completed'
+        : stages.find((s) => s.status === 'IN_PROGRESS')?.stageLabel ||
+          stages.find((s) => s.status === 'PENDING')?.stageLabel ||
+          'Pending';
+
+      const isOverdue = Boolean(proj.deliveryDate && new Date(proj.deliveryDate) < now && !allCompleted);
+      if (isOverdue) overdueProjects += 1;
+
+      totalStageTasks += stageCount;
+      completedStageTasks += compCount;
+      inProgressStageTasks += progCount;
+      pendingStageTasks += pendCount;
+
+      stages.forEach((st) => {
+        if (st.status !== 'PENDING') {
+          updates.push({
+            id: `stage-${st.id}`,
+            date: st.completedAt || st.updatedAt || proj.updatedAt,
+            title: `${proj.projectCode} · ${st.stageLabel}`,
+            status: st.status === 'COMPLETED' ? 'Completed' : 'In Progress'
+          });
+        }
+      });
+
+      return {
+        id: proj.id,
+        projectCode: proj.projectCode,
+        name: proj.name,
+        category: proj.category || null,
+        status: derivedStatus,
+        progressPercent,
+        currentStage,
+        startDate: proj.createdAt,
+        dueDate: proj.deliveryDate || orders[0]?.expectedDelivery || null,
+        isOverdue,
+        ordersCount: orders.length,
+        orderNumbers: orders.map((o) => o.orderNumber),
+        tasksCount: stageCount,
+        completedCount: compCount,
+        pendingCount: pendCount,
+        inProgressCount: progCount,
+        stages: stages.map((st) => ({
+          id: st.id,
+          stageKey: st.stageKey,
+          stageLabel: st.stageLabel,
+          sortOrder: st.sortOrder,
+          status: st.status,
+          progressPercent: st.progressPercent,
+          completedAt: st.completedAt,
+          notes: st.notes
+        }))
+      };
+    });
+
+    (client.followUps || []).forEach((fu) => {
+      updates.push({
+        id: `fu-${fu.id}`,
+        date: fu.scheduledAt || fu.createdAt,
+        title: fu.purpose,
+        status: fu.status === 'COMPLETED' ? 'Completed' : 'Pending'
+      });
+    });
+
+    updates.sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
+
+    const cTasks = formattedProjects.reduce((s, p) => s + p.tasksCount, 0);
+    const cCompleted = formattedProjects.reduce((s, p) => s + p.completedCount, 0);
+    const cPending = formattedProjects.reduce((s, p) => s + p.pendingCount, 0);
+    const cInProgress = formattedProjects.reduce((s, p) => s + p.inProgressCount, 0);
+    const cOverdue = formattedProjects.filter((p) => p.isOverdue).length;
+    const cOrders = formattedProjects.reduce((s, p) => s + p.ordersCount, 0);
+    const cProgress =
+      formattedProjects.length > 0
+        ? Math.round(formattedProjects.reduce((s, p) => s + p.progressPercent, 0) / formattedProjects.length)
+        : client.workflowStatus === 'COMPLETED'
+        ? 100
+        : 0;
+    const cStatus =
+      formattedProjects.length > 0 && formattedProjects.every((p) => p.status === 'Completed')
+        ? 'Completed'
+        : formattedProjects.some((p) => p.status === 'In Progress' || p.status === 'Completed')
+        ? 'In Progress'
+        : 'Pending';
+
+    return {
+      id: client.id,
+      clientCode,
+      name: client.name,
+      contactPerson: client.contactPerson || client.name,
+      status: cStatus,
+      projectsCount: formattedProjects.length,
+      ordersCount: cOrders,
+      totalTasks: cTasks,
+      completedTasks: cCompleted,
+      pendingTasks: cPending,
+      inProgressTasks: cInProgress,
+      overdueCount: cOverdue,
+      progressPercent: cProgress,
+      projects: formattedProjects,
+      recentUpdates: updates.slice(0, 8)
+    };
   });
-  return clean(rows);
+
+  const dtCompleted = dailyTasks.filter((t) => t.status === 'DONE').length;
+  const dtOpen = dailyTasks.filter((t) => ['TODO', 'IN_PROGRESS', 'BLOCKED'].includes(t.status)).length;
+  const dtOverdue = dailyTasks.filter(
+    (t) => ['TODO', 'IN_PROGRESS', 'BLOCKED'].includes(t.status) && t.dueAt && new Date(t.dueAt) < now
+  ).length;
+
+  const searchTerm = String(query.search || '').trim().toLowerCase();
+  const statusFilter = String(query.status || 'ALL').toUpperCase();
+  const filteredClients = formattedClients.filter((c) => {
+    const matchesSearch =
+      !searchTerm ||
+      c.name.toLowerCase().includes(searchTerm) ||
+      c.clientCode.toLowerCase().includes(searchTerm);
+    const matchesStatus =
+      statusFilter === 'ALL' ||
+      (statusFilter === 'COMPLETED' && c.status === 'Completed') ||
+      (statusFilter === 'IN_PROGRESS' && c.status === 'In Progress') ||
+      (statusFilter === 'PENDING' && c.status === 'Pending');
+    return matchesSearch && matchesStatus;
+  });
+
+  return clean({
+    employee: {
+      id: emp.id,
+      employeeCode: emp.employeeCode,
+      fullName: emp.fullName,
+      designation: emp.designationRef?.title || emp.designation || 'Employee',
+      departmentName: emp.department?.name || '—',
+      departmentCode: emp.department?.code || '—',
+      userId: emp.userId
+    },
+    range: rangeKey,
+    summary: {
+      totalClients: formattedClients.length,
+      totalProjects,
+      totalOrders,
+      totalTasks: totalStageTasks + dailyTasks.length,
+      completed: completedStageTasks + dtCompleted,
+      pending: pendingStageTasks + dtOpen,
+      inProgress: inProgressStageTasks,
+      overdue: overdueProjects + dtOverdue
+    },
+    clients: filteredClients,
+    employmentHistory
+  });
 }
 
 async function sendEmployeeInvitation(employeeId) {

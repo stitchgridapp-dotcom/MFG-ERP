@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/toast";
+import { DetailSkeleton, TableSkeleton } from "@/components/ui/Skeleton";
 import CreateProjectView from "@/components/sales/CreateProjectView";
 
 function rupee(n) {
@@ -1711,8 +1712,8 @@ export default function SalesOrdersModule({ TextileArt, onWorkspaceRefresh, onAd
             </label>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
-              {loading ? (
-                <p style={{ margin: 0, padding: 12, fontSize: 14, color: "#516862" }}>Loading orders directory...</p>
+              {loading && !directory.clients?.length ? (
+                <TableSkeleton rows={4} />
               ) : filteredClients.length === 0 ? (
                 <p style={{ margin: 0, padding: 12, fontSize: 14, color: "#516862" }}>No matching clients found.</p>
               ) : (

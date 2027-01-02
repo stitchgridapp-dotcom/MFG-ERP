@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Activity, LogOut, RefreshCw } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { BrandLogoMark } from "@/components/AuthIllustrations";
+import { DashboardSkeleton } from "@/components/ui/Skeleton";
 
 export default function AppShell({
   children,
@@ -22,12 +23,7 @@ export default function AppShell({
   }, [loading, user, router]);
 
   if (loading || !user) {
-    return (
-      <main className="dash-loading">
-        <BrandLogoMark size={40} />
-        <p>Opening your workspace…</p>
-      </main>
-    );
+    return <DashboardSkeleton />;
   }
 
   const isHealthy = healthStatus?.status === "ok" || healthStatus?.database === "up";

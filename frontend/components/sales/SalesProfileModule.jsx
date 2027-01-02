@@ -22,6 +22,7 @@ import {
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/toast";
 import { useAuth } from "@/context/AuthContext";
+import { SalesProfileSkeleton } from "@/components/ui/Skeleton";
 
 function initialsFor(name) {
   return String(name || "S")
@@ -377,9 +378,7 @@ export default function SalesProfileModule({ onProfileUpdated, onModeChange }) {
   if (loading && !profile) {
     return (
       <div className="sales-prof-wrap">
-        <div className="sales-prof-card" style={{ padding: 24, color: "var(--sales-muted)" }}>
-          Loading profile…
-        </div>
+        <SalesProfileSkeleton />
       </div>
     );
   }

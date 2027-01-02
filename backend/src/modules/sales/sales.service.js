@@ -7,6 +7,12 @@ const { supabaseAdmin } = require('../../config/supabase');
 const storage = require('../../services/storage.service');
 const { emitToModule, emitToUser } = require('../realtime/socket');
 
+function emitSalesChange(actorUserId, entity, action, extra = {}) {
+  const payload = { entity, action, actorUserId, ...extra };
+  emitToModule('sales', 'sales:data:changed', payload);
+  emitToModule('hr', 'sales:data:changed', payload);
+}
+
 const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 const clean = (v) =>
   JSON.parse(JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? x.toString() : x)));
@@ -222,7 +228,7 @@ async function createClient(actorUserId, input, req) {
     deliveryReceiptName: _clientDeliveryReceiptName,
     ...clientData
   } = input;
-  return prisma.$transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     const client = await tx.client.create({
       data: {
         ...clientData,
@@ -388,8 +394,11 @@ async function createClient(actorUserId, input, req) {
         ipAddress: req.ip
       }
     });
-    return clean({ ...client, createdProjects, createdPayments });
+    const created = clean({ ...client, createdProjects, createdPayments });
+    return created;
   });
+  emitSalesChange(actorUserId, 'Client', 'CREATED', { clientId: created.id });
+  return created;
 }
 
 async function updateClient(actorUserId, id, input, req, auth) {
@@ -405,7 +414,7 @@ async function updateClient(actorUserId, id, input, req, auth) {
     ...clientData
   } = input;
 
-  return prisma.$transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     const before = await tx.client.findUnique({ where: { id } });
     if (!before) throw fail('Client not found.', 404);
     if (auth && !isTeamWideSales(auth) && before.assignedToId !== actorUserId) {
@@ -608,10 +617,12 @@ async function updateClient(actorUserId, id, input, req, auth) {
     });
     return clean(after);
   });
+  emitSalesChange(actorUserId, 'SalesFollowUp', 'UPDATED', { followUpId: id });
+  return created;
 }
 
 async function deleteClient(actorUserId, id, req, auth) {
-  return prisma.$transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     const before = await tx.client.findUnique({
       where: { id },
       include: {
@@ -667,6 +678,8 @@ async function deleteClient(actorUserId, id, req, auth) {
     });
     return { id, deleted: true };
   });
+  emitSalesChange(actorUserId, 'Client', 'DELETED', { clientId: id });
+  return created;
 }
 
 async function getClientById(auth, id) {
@@ -739,7 +752,7 @@ async function getClientById(auth, id) {
 }
 
 async function createProjectForClient(actorUserId, clientId, input, req, auth) {
-  return prisma.$transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     const client = await tx.client.findUnique({ where: { id: clientId } });
     if (!client) throw fail('Client not found.', 404);
     if (auth && !isTeamWideSales(auth) && client.assignedToId !== actorUserId) {
@@ -854,10 +867,12 @@ async function createProjectForClient(actorUserId, clientId, input, req, auth) {
 
     return clean(project);
   });
+  emitSalesChange(actorUserId, 'SalesProject', 'CREATED', { projectId: created.id, clientId });
+  return created;
 }
 
 async function updateProject(actorUserId, projectId, input, req, auth) {
-  return prisma.$transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     const before = await tx.salesProject.findUnique({
       where: { id: projectId },
       include: { client: { select: { id: true, assignedToId: true, shippingAddress: true } }, orders: true }
@@ -965,10 +980,12 @@ async function updateProject(actorUserId, projectId, input, req, auth) {
 
     return clean(updated);
   });
+  emitSalesChange(actorUserId, 'SalesProject', 'UPDATED', { projectId });
+  return created;
 }
 
 async function recordClientPayment(actorUserId, clientId, input, req, auth) {
-  return prisma.$transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     const client = await tx.client.findUnique({ where: { id: clientId } });
     if (!client) throw fail('Client not found.', 404);
     if (auth && !isTeamWideSales(auth) && client.assignedToId !== actorUserId) {
@@ -1001,6 +1018,8 @@ async function recordClientPayment(actorUserId, clientId, input, req, auth) {
     });
     return clean(payment);
   });
+  emitSalesChange(actorUserId, 'Payment', 'CREATED', { clientId });
+  return created;
 }
 
 async function listProjects(auth) {
@@ -1032,7 +1051,7 @@ async function listFollowUps(auth) {
 }
 
 async function updateFollowUpStatus(actorUserId, id, input, req, auth) {
-  return prisma.$transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     const before = await tx.salesFollowUp.findUnique({
       where: { id },
       include: { client: { select: { assignedToId: true } } }
@@ -1067,10 +1086,12 @@ async function updateFollowUpStatus(actorUserId, id, input, req, auth) {
     });
     return clean(after);
   });
+  emitSalesChange(actorUserId, 'SalesFollowUp', 'UPDATED', { followUpId: id });
+  return created;
 }
 
 async function deleteClient(actorUserId, id, req, auth) {
-  return prisma.$transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     const before = await tx.client.findUnique({
       where: { id },
       include: {
@@ -1126,6 +1147,8 @@ async function deleteClient(actorUserId, id, req, auth) {
     });
     return { id, deleted: true };
   });
+  emitSalesChange(actorUserId, 'Client', 'DELETED', { clientId: id });
+  return created;
 }
 
 async function listOrders(auth) {
@@ -1511,7 +1534,7 @@ async function getProjectDetails(auth, projectId) {
 }
 
 async function updateProjectStage(actorUserId, projectId, stageKey, input, req, auth) {
-  return prisma.$transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     const project = await tx.salesProject.findUnique({
       where: { id: projectId },
       include: {
@@ -1589,8 +1612,11 @@ async function updateProjectStage(actorUserId, projectId, stageKey, input, req, 
       }
     });
 
-    return clean({ stage, stages: allStages, ...computeProjectWorkflow({ status: allCompleted ? 'COMPLETED' : 'ACTIVE', stages: allStages }) });
+    const result = clean({ stage, stages: allStages, ...computeProjectWorkflow({ status: allCompleted ? 'COMPLETED' : 'ACTIVE', stages: allStages }) });
+    return result;
   });
+  emitSalesChange(actorUserId, 'SalesProjectStage', 'UPDATED', { projectId, stageKey });
+  return created;
 }
 
 async function getOrderDetails(auth, orderId) {
@@ -1724,7 +1750,7 @@ async function getMyDailyWorkLogById(auth, id) {
 
 async function updateMyDailyWorkLog(auth, id, input, req) {
   const employee = await resolveSalesEmployee(auth);
-  return prisma.$transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     const before = await tx.salesDailyWorkLog.findUnique({ where: { id } });
     if (!before) throw fail('Daily work log not found.', 404);
     if (before.employeeId !== employee.id) {
@@ -1773,6 +1799,9 @@ async function updateMyDailyWorkLog(auth, id, input, req) {
     });
     return formatWorkLog(after);
   });
+  emitToModule('hr', 'sales:daily-work-log:changed', { action: 'UPDATED', logId: id });
+  emitToUser(auth.userId, 'sales:daily-work-log:changed', { action: 'UPDATED', logId: id });
+  return created;
 }
 
 async function deleteMyDailyWorkLog(auth, id, req) {
@@ -1803,7 +1832,7 @@ async function deleteMyDailyWorkLog(auth, id, req) {
 }
 
 async function createOrder(actorUserId, input, req) {
-  return prisma.$transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     const client = await tx.client.findUnique({ where: { id: input.clientId }, select: { id: true } });
     if (!client) throw fail('Client not found.', 422);
     const { items, ...data } = input;
@@ -1823,10 +1852,12 @@ async function createOrder(actorUserId, input, req) {
     });
     return order;
   });
+  emitSalesChange(actorUserId, 'SalesOrder', 'CREATED', { orderId: created.id, clientId: created.clientId });
+  return created;
 }
 
 async function updateOrder(actorUserId, id, input, req) {
-  return prisma.$transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     const before = await tx.salesOrder.findUnique({ where: { id } });
     if (!before) throw fail('Order not found.', 404);
     const after = await tx.salesOrder.update({ where: { id }, data: input, include: { client: true, items: true } });
@@ -1843,6 +1874,8 @@ async function updateOrder(actorUserId, id, input, req) {
     });
     return after;
   });
+  emitSalesChange(actorUserId, 'SalesOrder', 'UPDATED', { orderId: created.id, clientId: created.clientId });
+  return created;
 }
 
 const DEFAULT_SALES_PREFS = {

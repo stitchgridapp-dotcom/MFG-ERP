@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/toast";
+import { SalesTasksSkeleton } from "@/components/ui/Skeleton";
 
 const toIsoDate = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -455,10 +456,8 @@ export default function SalesDailyTasksView() {
 
       {/* Desktop Report Cards */}
       <div className="sales-dt-desk-cards">
-        {loading ? (
-          <div className="sales-dt-desk-card" style={{ color: "#516862" }}>
-            Loading daily work logs...
-          </div>
+        {loading && items.length === 0 ? (
+          <SalesTasksSkeleton />
         ) : items.length === 0 ? (
           <div className="sales-dt-desk-card" style={{ color: "#516862" }}>
             No tasks were added for {formatFullDate(selectedMobileDate)}. Click &ldquo;+ Add Daily Task&rdquo; to add your work.

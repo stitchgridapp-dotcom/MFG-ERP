@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { BrandLogoMark } from "@/components/AuthIllustrations";
+import { DashboardSkeleton } from "@/components/ui/Skeleton";
 
 export const HR_NAV_ITEMS = [
   { href: "/hr/dashboard", label: "Overview", icon: LayoutGrid, perms: ["hr.dashboard.view", "hr.read"] },
@@ -60,12 +61,7 @@ export default function HRAppShell({ children, title, subtitle, actions = null, 
   }, [pathname]);
 
   if (loading || !user) {
-    return (
-      <main className="hr-loading-screen">
-        <BrandLogoMark size={40} />
-        <p>Loading MFG ERP HR Workspace…</p>
-      </main>
-    );
+    return <DashboardSkeleton />;
   }
 
   const visibleNav = HR_NAV_ITEMS.filter(

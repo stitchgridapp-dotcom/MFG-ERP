@@ -25,6 +25,7 @@ import {
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/toast";
 import CreateProjectView from "@/components/sales/CreateProjectView";
+import { DetailSkeleton } from "@/components/ui/Skeleton";
 
 function formatInr(n) {
   const amount = Number(n || 0);
@@ -386,9 +387,7 @@ export default function AddClientProjectView({ clientId = null, onCancel, onSave
   if (loadingClient) {
     return (
       <div className="sales-acp-wrap sales-animate-enter">
-        <div className="sales-acp-card" style={{ padding: 24, color: "var(--sales-muted)" }}>
-          Loading client details…
-        </div>
+        <DetailSkeleton cards={3} />
       </div>
     );
   }

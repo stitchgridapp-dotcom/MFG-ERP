@@ -130,7 +130,7 @@ const PASSWORD_FIELDS = new Set(["password", "newPassword", "confirmPassword"]);
 
 export default function AuthExperience({ initialMode = "signin" }) {
   const router = useRouter();
-  const { signIn } = useAuth();
+  const { signIn, user, loading: authLoading } = useAuth();
   const [mode, setMode] = useState(MODE_CONFIG[initialMode] ? initialMode : "signin");
   const [cardKey, setCardKey] = useState(0);
 
@@ -150,6 +150,20 @@ export default function AuthExperience({ initialMode = "signin" }) {
   const [infoMessage, setInfoMessage] = useState("");
   const [shakeCard, setShakeCard] = useState(false);
   const [inviteStatus, setInviteStatus] = useState(null);
+
+  useEffect(() => {
+    if (mode !== "signin" || authLoading || !user) return;
+    const perms = user.permissions || [];
+    const roles = user.roles || [];
+    const deptCode = String(user.departmentCode || "").toUpperCase();
+    const hasHr = perms.includes("*") || perms.some((p) => p.startsWith("hr.") || p === "employees.manage");
+    const isSales =
+      !hasHr &&
+      (roles.some((r) => r.startsWith("SALES")) ||
+        perms.some((p) => p.startsWith("sales.")) ||
+        deptCode === "SALES");
+    router.replace(hasHr ? "/hr/dashboard" : isSales ? "/sales/dashboard" : "/dashboard");
+  }, [mode, authLoading, user, router]);
 
   useEffect(() => {
     const saved = getRememberedEmail();
@@ -233,7 +247,7 @@ export default function AuthExperience({ initialMode = "signin" }) {
           (roles.some((r) => r.startsWith("SALES")) ||
             perms.some((p) => p.startsWith("sales.")) ||
             deptCode === "SALES");
-        setTimeout(() => router.push(hasHr ? "/hr/dashboard" : isSales ? "/sales/dashboard" : "/dashboard"), 700);
+        setTimeout(() => router.replace(hasHr ? "/hr/dashboard" : isSales ? "/sales/dashboard" : "/dashboard"), 450);
       } catch (err) {
         triggerError(err.message || "Invalid email or password.");
       }

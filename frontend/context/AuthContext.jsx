@@ -17,10 +17,14 @@ async function loadErpProfile(accessToken) {
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || payload.success !== true || !payload.data?.id) {
-    throw new Error(payload.message || "Your Supabase account is not linked to an active MFG ERP employee profile.");
+    const err = new Error(payload.message || "Your Supabase account is not linked to an active MFG ERP employee profile.");
+    err.status = response.status;
+    throw err;
   }
   return payload.data;
 }
+
+const isAuthRejection = (err) => err?.status === 401 || err?.status === 403;
 
 export function AuthProvider({ children }) {
   const router = useRouter();
@@ -32,20 +36,28 @@ export function AuthProvider({ children }) {
     const initialize = async () => {
       const legacy = getSession();
       if (legacy?.accessToken) {
+        if (alive && legacy.user) setUser(legacy.user);
         try {
           const freshProfile = await loadErpProfile(legacy.accessToken);
           setSession({ ...legacy, user: freshProfile });
           if (alive) setUser(freshProfile);
           if (alive) setLoading(false);
           return;
-        } catch {
+        } catch (err) {
+          if (!isAuthRejection(err) && legacy.user) {
+            if (alive) setLoading(false);
+            return;
+          }
           try {
             const refreshed = await refreshAccessToken();
             if (alive) setUser(refreshed.user);
             if (alive) setLoading(false);
             return;
-          } catch {
-            clearSession();
+          } catch (refreshErr) {
+            if (isAuthRejection(refreshErr)) {
+              clearSession();
+              if (alive) setUser(null);
+            }
           }
         }
       }
@@ -55,21 +67,23 @@ export function AuthProvider({ children }) {
         try {
           const profile = await loadErpProfile(session.access_token);
           if (alive) setUser(profile);
-        } catch {
-          await supabase.auth.signOut();
-          if (alive) setUser(null);
+        } catch (err) {
+          if (isAuthRejection(err)) {
+            await supabase.auth.signOut();
+            if (alive) setUser(null);
+          }
         }
-      } else if (alive) {
+      } else if (alive && !getSession()?.accessToken) {
         setUser(null);
       }
       if (alive) setLoading(false);
     };
 
     initialize();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (!alive) return;
       if (!session?.access_token) {
-        if (!getSession()?.accessToken) {
+        if (event === "SIGNED_OUT" && !getSession()?.accessToken) {
           setUser(null);
         }
         return;
@@ -78,9 +92,11 @@ export function AuthProvider({ children }) {
         clearSession();
         const profile = await loadErpProfile(session.access_token);
         if (alive) setUser(profile);
-      } catch {
-        await supabase.auth.signOut();
-        if (alive) setUser(null);
+      } catch (err) {
+        if (isAuthRejection(err)) {
+          await supabase.auth.signOut();
+          if (alive) setUser(null);
+        }
       }
     });
 

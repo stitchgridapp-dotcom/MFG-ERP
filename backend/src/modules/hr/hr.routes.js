@@ -51,7 +51,7 @@ router.patch('/employees/:employeeId', requireAnyPermission('hr.employees.update
   res.json({ success: true, data: await employeesSvc.updateEmployee(req.auth, s.uuid.parse(req.params.employeeId), s.employeeUpdateSchema.parse(req.body), req) });
 }));
 router.get('/employees/:employeeId/work-history', requireAnyPermission('hr.employees.view', 'hr.read'), wrap(async (req, res) => {
-  res.json({ success: true, data: await employeesSvc.getWorkHistory(req.auth, s.uuid.parse(req.params.employeeId)) });
+  res.json({ success: true, data: await employeesSvc.getWorkHistory(req.auth, s.uuid.parse(req.params.employeeId), req.query) });
 }));
 router.get('/employees/:employeeId/invitation', requireAnyPermission('hr.employees.view', 'hr.employees.manage', 'users.manage'), wrap(async (req, res) => {
   res.json({ success: true, data: await employeesSvc.getEmployeeInvitationStatus(s.uuid.parse(req.params.employeeId)) });

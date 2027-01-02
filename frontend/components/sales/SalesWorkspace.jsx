@@ -1,18 +1,37 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { PauseCircle, Pencil, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { notify } from "@/lib/toast";
 import { useAuth } from "@/context/AuthContext";
 import { BrandLogoMark } from "@/components/AuthIllustrations";
-import AddClientProjectView from "@/components/sales/AddClientProjectView";
-import CreateProjectView from "@/components/sales/CreateProjectView";
-import SalesDailyTasksView from "@/components/sales/SalesDailyTasksView";
-import SalesOrdersModule from "@/components/sales/SalesOrdersModule";
-import SalesProfileModule from "@/components/sales/SalesProfileModule";
+import {
+  DashboardSkeleton,
+  DetailSkeleton,
+  SalesOrdersSkeleton,
+  SalesProfileSkeleton,
+  SalesTasksSkeleton,
+} from "@/components/ui/Skeleton";
 import "@/components/sales/sales.css";
+
+const AddClientProjectView = dynamic(() => import("@/components/sales/AddClientProjectView"), {
+  loading: () => <DetailSkeleton cards={3} />,
+});
+const CreateProjectView = dynamic(() => import("@/components/sales/CreateProjectView"), {
+  loading: () => <DetailSkeleton cards={3} />,
+});
+const SalesDailyTasksView = dynamic(() => import("@/components/sales/SalesDailyTasksView"), {
+  loading: () => <SalesTasksSkeleton />,
+});
+const SalesOrdersModule = dynamic(() => import("@/components/sales/SalesOrdersModule"), {
+  loading: () => <SalesOrdersSkeleton />,
+});
+const SalesProfileModule = dynamic(() => import("@/components/sales/SalesProfileModule"), {
+  loading: () => <SalesProfileSkeleton />,
+});
 
 const paths = {
   home: "m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 21v-7h6v7",
@@ -725,12 +744,7 @@ export default function SalesWorkspace() {
   };
 
   if (authLoading || !user) {
-    return (
-      <main className="hr-loading-screen">
-        <BrandLogoMark size={40} />
-        <p>Loading MFG ERP Sales Workspace…</p>
-      </main>
-    );
+    return <DashboardSkeleton />;
   }
 
   const title = view === "More" ? "Profile" : view;
@@ -2084,7 +2098,7 @@ export default function SalesWorkspace() {
               </span>
               <h3 style={{ margin: 0, fontSize: 19, fontWeight: 700 }}>Delete Client?</h3>
               <p style={{ margin: 0, fontSize: 14, color: "var(--sales-muted)", lineHeight: 1.45 }}>
-                This action will permanently delete the client and all its data. This cannot be undone.
+                This client has linked records and cannot be permanently deleted. Deactivate this client instead.
               </p>
               {actionError && (
                 <p style={{ margin: 0, fontSize: 13, color: "#a12d28", lineHeight: 1.4 }}>{actionError}</p>
@@ -2099,26 +2113,27 @@ export default function SalesWorkspace() {
                 </button>
                 <button
                   type="button"
-                  disabled={saving}
+                  disabled={saving || !selection.active}
                   onClick={async () => {
                     setSaving(true);
                     setActionError("");
                     try {
                       await apiFetch(`/sales/clients/${selection.id}`, {
-                        method: "DELETE",
+                        method: "PATCH",
+                        body: JSON.stringify({ isActive: false }),
                       });
-                      setNotice(`${selection.brand} permanently deleted.`);
+                      setNotice(`${selection.brand} deactivated.`);
                       setOverlay(null);
                       await loadWorkspaceData();
                     } catch (err) {
-                      setActionError(err?.message || "Unable to delete client.");
+                      setActionError(err?.message || "Unable to deactivate client.");
                     } finally {
                       setSaving(false);
                     }
                   }}
-                  className="sales-confirm-red sales-tap"
+                  className="sales-primary sales-tap"
                 >
-                  {saving ? "Deleting..." : "Delete"}
+                  {saving ? "Deactivating..." : selection.active ? "Deactivate Client" : "Already Deactivated"}
                 </button>
               </div>
             </div>
