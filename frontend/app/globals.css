@@ -5793,7 +5793,14 @@ input {
 
 @media (max-width: 640px) {
   .hr-wh-kpi-5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
+  }
+
+  /* Keep the mobile summary focused on Clients, Completed and Pending. */
+  .hr-wh-kpi-5 > .hr-wh-kpi:nth-child(2),
+  .hr-wh-kpi-5 > .hr-wh-kpi:nth-child(5) {
+    display: none;
   }
 }
 
@@ -6441,6 +6448,308 @@ input {
   .mfg-skel-2col {
     grid-template-columns: 1fr;
   }
+}
+
+/* --- HR Employee Documents Preview & Download UI --- */
+.hr-doc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hr-doc-item {
+  border: 1px solid #e3ece9;
+  border-radius: 14px;
+  padding: 12px;
+  background: #fbfdfc;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hr-doc-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hr-doc-thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid #dce6e2;
+  background: #eef3f1;
+  flex-shrink: 0;
+}
+
+.hr-doc-icon-box {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  background: #e1f4ec;
+  color: #075e59;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.hr-doc-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hr-doc-meta strong {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #172b29;
+  word-break: break-word;
+}
+
+.hr-doc-meta span {
+  font-size: 12.5px;
+  color: #6a7874;
+}
+
+.hr-doc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.hr-doc-pill.is-ver { background: #dff5e8; color: #0d7a49; }
+.hr-doc-pill.is-pend { background: #fef3d6; color: #9c6208; }
+.hr-doc-pill.is-rej { background: #fdeaea; color: #b92c2c; }
+
+.hr-doc-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.hr-doc-btn-view {
+  height: 40px;
+  border-radius: 10px;
+  border: none;
+  background: #075e59;
+  color: #ffffff;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+.hr-doc-btn-view:hover {
+  background: #064d49;
+}
+
+.hr-doc-btn-dl {
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid #075e59;
+  background: #ffffff;
+  color: #075e59;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+.hr-doc-btn-dl:hover:not(:disabled) {
+  background: #f1f8f5;
+}
+
+.hr-doc-btn-dl:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* Preview Modal */
+.hr-doc-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 25, 22, 0.58);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 90;
+}
+
+.hr-doc-modal {
+  width: 100%;
+  max-width: 500px;
+  max-height: 90dvh;
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 18px;
+  border: 1px solid #dce6e2;
+  box-shadow: 0 24px 50px rgba(8, 25, 22, 0.25);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hr-doc-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hr-doc-modal-head h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #172b29;
+}
+
+.hr-doc-modal-close {
+  border: none;
+  background: transparent;
+  color: #075e59;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.hr-doc-modal-close:hover {
+  background: #eef7f3;
+}
+
+.hr-doc-preview-stage {
+  border-radius: 14px;
+  background: #f1f4f3;
+  border: 1px solid #e2ece8;
+  min-height: 240px;
+  max-height: 380px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hr-doc-preview-img {
+  width: 100%;
+  max-height: 380px;
+  object-fit: contain;
+  display: block;
+}
+
+.hr-doc-preview-pdf {
+  width: 100%;
+  height: 360px;
+  border: none;
+}
+
+.hr-doc-preview-fallback {
+  padding: 28px 18px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: #4f625d;
+  font-size: 13.5px;
+}
+
+.hr-doc-modal-info {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hr-doc-modal-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #eef3f1;
+}
+
+.hr-doc-modal-file-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: #e1f4ec;
+  color: #075e59;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.hr-doc-modal-kv {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hr-doc-modal-kv > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.hr-doc-modal-kv span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #6a7874;
+}
+
+.hr-doc-modal-kv strong {
+  color: #172b29;
+  font-weight: 600;
+  text-align: right;
+}
+
+.hr-doc-modal-dl-btn {
+  width: 100%;
+  height: 44px;
+  border-radius: 10px;
+  border: none;
+  background: #075e59;
+  color: #ffffff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.hr-doc-modal-dl-btn:hover:not(:disabled) {
+  background: #064d49;
+}
+
+.hr-doc-modal-dl-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 /* Keep global Sonner notifications fully inside the viewport. */

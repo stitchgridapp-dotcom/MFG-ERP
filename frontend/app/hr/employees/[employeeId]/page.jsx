@@ -6,7 +6,91 @@ import { useParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import HRAppShell from "@/components/hr/HRAppShell";
 import { ErrorBanner, LoadingSkeleton, StatusBadge } from "@/components/hr/HrPrimitives";
-import { History, Pencil, ListChecks, IndianRupee, Info, Mail, Ban } from "lucide-react";
+import { notify } from "@/lib/toast";
+import {
+  Ban,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Download,
+  Eye,
+  FileImage,
+  FileText,
+  History,
+  IndianRupee,
+  Info,
+  ListChecks,
+  Mail,
+  Pencil,
+  UserRound,
+  X,
+  XCircle,
+} from "lucide-react";
+
+function formatFileFormat(mimeType, storagePath) {
+  const mime = String(mimeType || "").toLowerCase();
+  if (mime.includes("png")) return "PNG";
+  if (mime.includes("jpeg") || mime.includes("jpg")) return "JPG";
+  if (mime.includes("webp")) return "WEBP";
+  if (mime.includes("pdf")) return "PDF";
+  if (mime.includes("wordprocessingml") || mime.includes("msword")) return "DOC";
+  const ext = String(storagePath || "").split(".").pop();
+  return ext && ext.length <= 5 ? ext.toUpperCase() : "FILE";
+}
+
+function formatFileSize(bytes) {
+  const n = Number(bytes || 0);
+  if (!Number.isFinite(n) || n <= 0) return "0 KB";
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatDocDateTime(value) {
+  if (!value) return "—";
+  const dt = new Date(value);
+  if (Number.isNaN(dt.getTime())) return "—";
+  return dt.toLocaleString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
+function resolveDownloadFilename(doc) {
+  const fromPath = String(doc?.storagePath || "").split("/").pop() || "";
+  const cleanedFromPath = fromPath.replace(/^\d+-[a-f0-9]+-/, "");
+  if (cleanedFromPath && cleanedFromPath.includes(".")) return cleanedFromPath;
+  const fmt = formatFileFormat(doc?.mimeType, doc?.storagePath).toLowerCase();
+  const base = String(doc?.title || "document").replace(/[^a-zA-Z0-9._-]+/g, "_");
+  return base.includes(".") ? base : `${base}.${fmt === "file" ? "bin" : fmt}`;
+}
+
+function DocStatusBadge({ status }) {
+  const s = String(status || "VERIFIED").toUpperCase();
+  if (s === "PENDING") {
+    return (
+      <span className="hr-doc-pill is-pend">
+        <Clock size={13} /> Pending
+      </span>
+    );
+  }
+  if (s === "REJECTED") {
+    return (
+      <span className="hr-doc-pill is-rej">
+        <XCircle size={13} /> Rejected
+      </span>
+    );
+  }
+  return (
+    <span className="hr-doc-pill is-ver">
+      <CheckCircle2 size={13} /> Verified
+    </span>
+  );
+}
 
 export default function EmployeeProfilePage() {
   const { employeeId } = useParams();
@@ -16,6 +100,11 @@ export default function EmployeeProfilePage() {
   const [inviteMsg, setInviteMsg] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [previewDoc, setPreviewDoc] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState("");
+  const [downloadingId, setDownloadingId] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -56,6 +145,62 @@ export default function EmployeeProfilePage() {
   useEffect(() => {
     if (employeeId) load();
   }, [employeeId, load]);
+
+  const openDocumentPreview = async (doc) => {
+    setPreviewDoc(doc);
+    setPreviewUrl(doc.thumbnailUrl || "");
+    setPreviewError("");
+    setPreviewLoading(true);
+    try {
+      const res = await apiFetch(`/hr/documents/${doc.id}/download-url`);
+      if (!res?.signedUrl) throw new Error("Unable to load document preview.");
+      setPreviewUrl(res.signedUrl);
+    } catch (err) {
+      const msg = err?.message || "Unable to load document preview.";
+      setPreviewError(msg);
+      notify.error(msg);
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
+  const handleDownloadDocument = async (doc) => {
+    if (!doc?.id || downloadingId) return;
+    setDownloadingId(doc.id);
+    try {
+      const res = await apiFetch(`/hr/documents/${doc.id}/download-url`);
+      if (!res?.signedUrl) throw new Error("Unable to generate download link.");
+      const fileName = resolveDownloadFilename(doc);
+
+      try {
+        const blobRes = await fetch(res.signedUrl);
+        if (!blobRes.ok) throw new Error("Download failed");
+        const blob = await blobRes.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = objectUrl;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+      } catch {
+        const a = document.createElement("a");
+        a.href = res.signedUrl;
+        a.download = fileName;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+      notify.success(`Downloading ${doc.title}`);
+    } catch (err) {
+      notify.error(err?.message || "Unable to download document.");
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   return (
     <HRAppShell
@@ -188,15 +333,160 @@ export default function EmployeeProfilePage() {
                 {(emp.documents || []).length === 0 ? (
                   <p style={{ margin: 0, fontSize: "13px", color: "var(--hr-text-secondary)" }}>No documents uploaded.</p>
                 ) : (
-                  emp.documents.map((d) => (
-                    <div key={d.id} style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", padding: "8px 0", borderBottom: "1px solid var(--hr-border)" }}>
-                      <span>{d.title} ({d.category?.name})</span>
-                      <StatusBadge status={d.status} />
-                    </div>
-                  ))
+                  <div className="hr-doc-list">
+                    {emp.documents.map((d) => {
+                      const isImg = /^image\/(png|jpeg|jpg|webp)$/i.test(String(d.mimeType || ""));
+                      const fmt = formatFileFormat(d.mimeType, d.storagePath);
+                      const size = formatFileSize(d.sizeBytes);
+                      const isDownloading = downloadingId === d.id;
+                      return (
+                        <div key={d.id} className="hr-doc-item">
+                          <div className="hr-doc-top">
+                            {isImg && d.thumbnailUrl ? (
+                              <img src={d.thumbnailUrl} alt={d.title} className="hr-doc-thumb" />
+                            ) : (
+                              <span className="hr-doc-icon-box">
+                                {isImg ? <FileImage size={20} /> : <FileText size={20} />}
+                              </span>
+                            )}
+                            <div className="hr-doc-meta">
+                              <strong>{d.title}</strong>
+                              <span>
+                                {fmt} · {size}
+                              </span>
+                            </div>
+                            <DocStatusBadge status={d.status} />
+                          </div>
+
+                          <div className="hr-doc-actions">
+                            <button
+                              type="button"
+                              onClick={() => openDocumentPreview(d)}
+                              className="hr-doc-btn-view"
+                            >
+                              <Eye size={16} />
+                              <span>View</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isDownloading}
+                              onClick={() => handleDownloadDocument(d)}
+                              className="hr-doc-btn-dl"
+                            >
+                              <Download size={16} />
+                              <span>{isDownloading ? "Downloading..." : "Download"}</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
               </section>
             </div>
+
+            {previewDoc && (
+              <div
+                className="hr-doc-modal-backdrop"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="doc-preview-title"
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) setPreviewDoc(null);
+                }}
+              >
+                <div className="hr-doc-modal">
+                  <div className="hr-doc-modal-head">
+                    <h3 id="doc-preview-title">Document Preview</h3>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDoc(null)}
+                      aria-label="Close document preview"
+                      className="hr-doc-modal-close"
+                    >
+                      <X size={20} />
+                    </button>
+                  </div>
+
+                  <div className="hr-doc-preview-stage">
+                    {previewLoading && !previewUrl ? (
+                      <LoadingSkeleton rows={4} />
+                    ) : previewError && !previewUrl ? (
+                      <div className="hr-doc-preview-fallback">
+                        <FileText size={32} color="#6a7874" />
+                        <p>{previewError}</p>
+                      </div>
+                    ) : /^image\/(png|jpeg|jpg|webp)$/i.test(String(previewDoc.mimeType || "")) && previewUrl ? (
+                      <img src={previewUrl} alt={previewDoc.title} className="hr-doc-preview-img" />
+                    ) : /pdf/i.test(String(previewDoc.mimeType || "")) && previewUrl ? (
+                      <iframe
+                        src={previewUrl}
+                        title={previewDoc.title}
+                        className="hr-doc-preview-pdf"
+                      />
+                    ) : (
+                      <div className="hr-doc-preview-fallback">
+                        <FileText size={36} color="#075e59" />
+                        <strong>{previewDoc.title}</strong>
+                        <p>
+                          Preview is not available for {formatFileFormat(previewDoc.mimeType, previewDoc.storagePath)} files. Use Download Document below to open it.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="hr-doc-modal-info">
+                    <div className="hr-doc-modal-title-row">
+                      <span className="hr-doc-modal-file-icon">
+                        {/^image\//i.test(String(previewDoc.mimeType || "")) ? (
+                          <FileImage size={18} />
+                        ) : (
+                          <FileText size={18} />
+                        )}
+                      </span>
+                      <div className="hr-doc-meta">
+                        <strong>{previewDoc.title}</strong>
+                        <span>
+                          {formatFileFormat(previewDoc.mimeType, previewDoc.storagePath)} ·{" "}
+                          {formatFileSize(previewDoc.sizeBytes)}
+                        </span>
+                      </div>
+                      <DocStatusBadge status={previewDoc.status} />
+                    </div>
+
+                    <div className="hr-doc-modal-kv">
+                      <div>
+                        <span>
+                          <Calendar size={14} /> Uploaded on
+                        </span>
+                        <strong>{formatDocDateTime(previewDoc.createdAt)}</strong>
+                      </div>
+                      <div>
+                        <span>
+                          <UserRound size={14} /> Uploaded by
+                        </span>
+                        <strong>
+                          {previewDoc.uploadedByName || emp.fullName} (
+                          {previewDoc.uploadedByRole || "Employee"})
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={downloadingId === previewDoc.id}
+                    onClick={() => handleDownloadDocument(previewDoc)}
+                    className="hr-doc-modal-dl-btn"
+                  >
+                    <Download size={17} />
+                    <span>
+                      {downloadingId === previewDoc.id ? "Downloading..." : "Download Document"}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            )}
           </>
         )
       )}

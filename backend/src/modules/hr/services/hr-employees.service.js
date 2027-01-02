@@ -5,6 +5,7 @@ const bcrypt = require('bcrypt');
 const { prisma } = require('../../../config/prisma');
 const { env } = require('../../../config/env');
 const { supabaseAdmin } = require('../../../config/supabase');
+const { createSignedDownloadUrl } = require('../../../services/storage.service');
 const { createInvitation, revokeInvitation } = require('../../auth/auth-actions.service');
 const {
   audit,
@@ -108,7 +109,49 @@ async function getEmployeeProfile(auth, employeeId) {
     });
   }
 
-  return clean({ ...employee, currentSalary: salaryAssignment });
+  const uploaderIds = [...new Set((employee.documents || []).map((d) => d.uploadedById).filter(Boolean))];
+  const uploaders = uploaderIds.length
+    ? await prisma.user.findMany({
+        where: { id: { in: uploaderIds } },
+        select: {
+          id: true,
+          fullName: true,
+          userRoles: { select: { role: { select: { name: true } } } },
+          employee: { select: { designation: true } }
+        }
+      })
+    : [];
+  const uploaderMap = new Map(uploaders.map((u) => [u.id, u]));
+
+  const hydratedDocuments = await Promise.all(
+    (employee.documents || []).map(async (doc) => {
+      const up = uploaderMap.get(doc.uploadedById);
+      const rawRole = up?.employee?.designation || up?.userRoles?.[0]?.role?.name || 'Employee';
+      const uploadedByRole = String(rawRole)
+        .replace(/_/g, ' ')
+        .toLowerCase()
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+
+      let thumbnailUrl = null;
+      if (doc.storagePath && /^image\/(png|jpeg|jpg|webp)$/i.test(String(doc.mimeType || ''))) {
+        try {
+          const signed = await createSignedDownloadUrl(doc.storagePath, 300);
+          thumbnailUrl = signed.signedUrl || null;
+        } catch {
+          thumbnailUrl = null;
+        }
+      }
+
+      return {
+        ...doc,
+        uploadedByName: up?.fullName || employee.fullName,
+        uploadedByRole,
+        thumbnailUrl
+      };
+    })
+  );
+
+  return clean({ ...employee, documents: hydratedDocuments, currentSalary: salaryAssignment });
 }
 
 async function createEmployee(auth, input, req) {
