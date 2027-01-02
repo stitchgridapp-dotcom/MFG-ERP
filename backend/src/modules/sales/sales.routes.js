@@ -97,6 +97,9 @@ router.get('/clients/:id', requireSalesRead, wrap(async (req, res) => {
 router.patch('/clients/:id', requireSalesWrite, wrap(async (req, res) => {
   res.json({ success: true, data: await service.updateClient(req.auth.userId, s.id.parse(req.params.id), s.clientUpdate.parse(req.body), req, req.auth) });
 }));
+router.delete('/clients/:id', requireSalesWrite, wrap(async (req, res) => {
+  res.json({ success: true, data: await service.deleteClient(req.auth.userId, s.id.parse(req.params.id), req, req.auth) });
+}));
 router.post('/clients/:id/projects', requireSalesWrite, wrap(async (req, res) => {
   res.status(201).json({ success: true, data: await service.createProjectForClient(req.auth.userId, s.id.parse(req.params.id), s.clientProjectInput.parse(req.body), req, req.auth) });
 }));
@@ -126,13 +129,35 @@ router.get('/follow-ups', requireSalesRead, wrap(async (req, res) => {
 router.patch('/follow-ups/:id', requireSalesWrite, wrap(async (req, res) => {
   res.json({ success: true, data: await service.updateFollowUpStatus(req.auth.userId, s.id.parse(req.params.id), s.followUpUpdate.parse(req.body), req, req.auth) });
 }));
+router.get('/orders-directory', requireSalesRead, wrap(async (req, res) => {
+  res.json({ success: true, data: await service.listOrdersDirectory(req.auth) });
+}));
+router.get('/projects/:id', requireSalesRead, wrap(async (req, res) => {
+  res.json({ success: true, data: await service.getProjectDetails(req.auth, s.id.parse(req.params.id)) });
+}));
+router.patch('/projects/:id/stages/:stageKey', requireSalesWrite, wrap(async (req, res) => {
+  res.json({
+    success: true,
+    data: await service.updateProjectStage(
+      req.auth.userId,
+      s.id.parse(req.params.id),
+      s.stageKeySchema.parse(req.params.stageKey),
+      s.projectStageUpdate.parse(req.body),
+      req,
+      req.auth
+    )
+  });
+}));
 router.get('/orders', requireSalesRead, wrap(async (req, res) => {
   res.json({ success: true, data: await service.listOrders(req.auth) });
 }));
-router.post('/orders', requirePermission('sales.write'), wrap(async (req, res) => {
+router.get('/orders/:id', requireSalesRead, wrap(async (req, res) => {
+  res.json({ success: true, data: await service.getOrderDetails(req.auth, s.id.parse(req.params.id)) });
+}));
+router.post('/orders', requireSalesWrite, wrap(async (req, res) => {
   res.status(201).json({ success: true, data: await service.createOrder(req.auth.userId, s.orderCreate.parse(req.body), req) });
 }));
-router.patch('/orders/:id', requirePermission('sales.write'), wrap(async (req, res) => {
+router.patch('/orders/:id', requireSalesWrite, wrap(async (req, res) => {
   res.json({ success: true, data: await service.updateOrder(req.auth.userId, s.id.parse(req.params.id), s.orderUpdate.parse(req.body), req) });
 }));
 router.get('/notifications', requireSalesRead, wrap(async (req, res) => {
@@ -140,6 +165,54 @@ router.get('/notifications', requireSalesRead, wrap(async (req, res) => {
 }));
 router.patch('/notifications/read-all', requireSalesRead, wrap(async (req, res) => {
   res.json({ success: true, data: await service.markAllNotificationsRead(req.auth.userId) });
+}));
+
+// --- Sales Daily Work Logs ---
+router.get('/daily-work-logs/reminders', requireSalesDashboardAccess, wrap(async (req, res) => {
+  res.json({ success: true, data: await service.getMyDailyWorkLogReminders(req.auth) });
+}));
+router.post('/daily-work-logs', requireSalesDashboardAccess, wrap(async (req, res) => {
+  res.status(201).json({ success: true, data: await service.createDailyWorkLog(req.auth, s.dailyWorkLogCreate.parse(req.body), req) });
+}));
+router.get('/daily-work-logs', requireSalesDashboardAccess, wrap(async (req, res) => {
+  res.json({ success: true, data: await service.listMyDailyWorkLogs(req.auth, req.query) });
+}));
+router.get('/daily-work-logs/:id', requireSalesDashboardAccess, wrap(async (req, res) => {
+  res.json({ success: true, data: await service.getMyDailyWorkLogById(req.auth, s.id.parse(req.params.id)) });
+}));
+router.patch('/daily-work-logs/:id', requireSalesDashboardAccess, wrap(async (req, res) => {
+  res.json({ success: true, data: await service.updateMyDailyWorkLog(req.auth, s.id.parse(req.params.id), s.dailyWorkLogUpdate.parse(req.body), req) });
+}));
+router.delete('/daily-work-logs/:id', requireSalesDashboardAccess, wrap(async (req, res) => {
+  res.json({ success: true, data: await service.deleteMyDailyWorkLog(req.auth, s.id.parse(req.params.id), req) });
+}));
+
+// --- Sales Profile & Account Security ---
+router.get('/profile', requireSalesDashboardAccess, wrap(async (req, res) => {
+  res.json({ success: true, data: await service.getSalesProfile(req.auth) });
+}));
+router.patch('/profile', requireSalesDashboardAccess, wrap(async (req, res) => {
+  res.json({ success: true, data: await service.updateSalesProfile(req.auth, s.profileUpdate.parse(req.body), req) });
+}));
+router.post('/profile/change-password', requireSalesDashboardAccess, wrap(async (req, res) => {
+  res.json({ success: true, data: await service.changeSalesPassword(req.auth, s.profileChangePassword.parse(req.body), req) });
+}));
+router.post('/profile/revoke-sessions', requireSalesDashboardAccess, wrap(async (req, res) => {
+  res.json({ success: true, data: await service.revokeSalesOtherSessions(req.auth, req) });
+}));
+router.post('/profile/avatar-upload-url', requireSalesDashboardAccess, wrap(async (req, res) => {
+  const input = s.signedUploadSchema.parse({ ...req.body, folder: 'sales-avatars' });
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(String(input.mimeType || '').toLowerCase())) {
+    const err = new Error('Profile photo must be JPG, PNG, or WEBP.');
+    err.statusCode = 422;
+    throw err;
+  }
+  if (Number(input.sizeBytes) > 2 * 1024 * 1024) {
+    const err = new Error('Profile photo must be 2 MB or smaller.');
+    err.statusCode = 422;
+    throw err;
+  }
+  res.json({ success: true, data: await storage.createSignedUploadUrl(input) });
 }));
 
 module.exports = router;

@@ -2,11 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { PauseCircle, Pencil, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { BrandLogoMark } from "@/components/AuthIllustrations";
 import AddClientProjectView from "@/components/sales/AddClientProjectView";
 import CreateProjectView from "@/components/sales/CreateProjectView";
+import SalesDailyTasksView from "@/components/sales/SalesDailyTasksView";
+import SalesOrdersModule from "@/components/sales/SalesOrdersModule";
+import SalesProfileModule from "@/components/sales/SalesProfileModule";
 import "@/components/sales/sales.css";
 
 const paths = {
@@ -74,14 +78,14 @@ const metrics = [
     fg: "#096152",
   },
   {
-    scope: "Active clients",
+    scope: "Completed clients",
     title: "Completed",
     icon: "active",
     bg: "#e6f3e4",
     fg: "#346445",
   },
   {
-    scope: "Inactive clients",
+    scope: "Pending clients",
     title: "Pending",
     icon: "inactive",
     bg: "#f7eae8",
@@ -313,6 +317,7 @@ export default function SalesWorkspace() {
   const [orders, setOrders] = useState([]);
   const [followUps, setFollowUps] = useState([]);
   const [notifications, setNotifications] = useState([]);
+  const [dailyOverdueDates, setDailyOverdueDates] = useState([]);
   const [summary, setSummary] = useState(null);
   const [dataLoading, setDataLoading] = useState(true);
   const [error, setError] = useState("");
@@ -326,6 +331,9 @@ export default function SalesWorkspace() {
   const [current, setCurrent] = useState(1);
   const [overlay, setOverlay] = useState(null);
   const [selection, setSelection] = useState(null);
+  const [openClientMenuId, setOpenClientMenuId] = useState(null);
+  const [actionError, setActionError] = useState("");
+  const [orderClientFilter, setOrderClientFilter] = useState(null);
   const [clientDetail, setClientDetail] = useState(null);
   const [clientDetailLoading, setClientDetailLoading] = useState(false);
   const [editingProjectRecord, setEditingProjectRecord] = useState(null);
@@ -333,7 +341,26 @@ export default function SalesWorkspace() {
   const [quickPayAmount, setQuickPayAmount] = useState("");
   const [quickPayMethod, setQuickPayMethod] = useState("Bank Transfer");
   const [notice, setNotice] = useState("");
+  const [profileSummary, setProfileSummary] = useState(null);
+  const [profileMode, setProfileMode] = useState("view");
   const main = useRef(null);
+
+  useEffect(() => {
+    if (!openClientMenuId) return;
+    const handleOutside = (e) => {
+      if (e.target instanceof Element && e.target.closest("[data-client-menu]")) return;
+      setOpenClientMenuId(null);
+    };
+    const handleEscape = (e) => {
+      if (e.key === "Escape") setOpenClientMenuId(null);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [openClientMenuId]);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -346,13 +373,15 @@ export default function SalesWorkspace() {
     setDataLoading(true);
     setError("");
     try {
-      const [sumRes, clientsRes, projectsRes, ordersRes, followUpsRes, notifRes] = await Promise.all([
+      const [sumRes, clientsRes, projectsRes, ordersRes, followUpsRes, notifRes, profRes, dailyReminderRes] = await Promise.all([
         apiFetch("/sales/dashboard/summary"),
         apiFetch("/sales/clients"),
         apiFetch("/sales/projects"),
         apiFetch("/sales/orders"),
         apiFetch("/sales/follow-ups"),
         apiFetch("/sales/notifications"),
+        apiFetch("/sales/profile").catch(() => null),
+        apiFetch("/sales/daily-work-logs/reminders").catch(() => ({ dates: [] })),
       ]);
       setSummary(sumRes || null);
       setClients(Array.isArray(clientsRes) ? clientsRes : []);
@@ -360,6 +389,8 @@ export default function SalesWorkspace() {
       setOrders(Array.isArray(ordersRes) ? ordersRes : []);
       setFollowUps(Array.isArray(followUpsRes) ? followUpsRes : []);
       setNotifications(Array.isArray(notifRes) ? notifRes : []);
+      setDailyOverdueDates(Array.isArray(dailyReminderRes?.dates) ? dailyReminderRes.dates : []);
+      if (profRes) setProfileSummary(profRes);
     } catch (err) {
       setError(err?.message || "Unable to load Sales Workspace.");
     } finally {
@@ -378,8 +409,8 @@ export default function SalesWorkspace() {
       clients.map((c, idx) => {
         const latestFollowUp = c.followUps?.[0];
         const hasOrders = (c._count?.salesOrders ?? c.salesOrders?.length ?? 0) > 0;
-        const derivedStatus = latestFollowUp?.status === "PENDING" ? "Pending" : "Completed";
-        const latestDate = latestFollowUp?.scheduledAt || c.updatedAt || c.createdAt;
+        const derivedStatus = c.workflowStatus === "COMPLETED" ? "Completed" : "Pending";
+        const latestDate = latestFollowUp?.scheduledAt || c.createdAt;
         return {
           ...c,
           brand: c.name,
@@ -398,8 +429,10 @@ export default function SalesWorkspace() {
   const totalClients = normalizedClients.length;
   const activeClients = normalizedClients.filter((c) => c.active).length;
   const inactiveClients = totalClients - activeClients;
+  const completedClients = normalizedClients.filter((c) => c.status === "Completed").length;
+  const pendingClients = totalClients - completedClients;
   const clientsWithOrders = normalizedClients.filter((c) => c.orders).length;
-  const totals = [totalClients, activeClients, inactiveClients, clientsWithOrders];
+  const totals = [totalClients, completedClients, pendingClients, clientsWithOrders];
 
   const orderValue = summary?.orderValue ?? orders.reduce((sum, o) => (o.status !== "CANCELLED" ? sum + Number(o.amount || 0) : sum), 0);
   const activePercent = totalClients > 0 ? Math.round((activeClients / totalClients) * 100) : 0;
@@ -430,6 +463,7 @@ export default function SalesWorkspace() {
       return orders
         .map((o, idx) => ({
           id: o.id,
+          clientId: o.clientId || o.client?.id || null,
           brand: o.client?.name || o.title,
           code: o.orderNumber || `ORD-${idx + 1}`,
           owner: o.client?.contactPerson || o.title,
@@ -439,7 +473,7 @@ export default function SalesWorkspace() {
           status: o.status === "COMPLETED" || o.status === "ACTIVE" ? "Completed" : "Pending",
           rawClient: o.client ? normalizedClients.find((c) => c.id === o.client.id) : null,
         }))
-        .filter((r) => `${r.brand} ${r.owner} ${r.code}`.toLowerCase().includes(term))
+        .filter((r) => (!orderClientFilter || r.clientId === orderClientFilter.id) && `${r.brand} ${r.owner} ${r.code}`.toLowerCase().includes(term))
         .sort((a, b) =>
           sort === "Brand A–Z"
             ? a.brand.localeCompare(b.brand)
@@ -475,8 +509,8 @@ export default function SalesWorkspace() {
       .filter(
         (c) =>
           (scope === "All clients" ||
-            (scope === "Active clients" && c.active) ||
-            (scope === "Inactive clients" && !c.active) ||
+            (scope === "Completed clients" && c.status === "Completed") ||
+            (scope === "Pending clients" && c.status === "Pending") ||
             (scope === "With orders" && c.orders)) &&
           (status === "All statuses" || c.status === status) &&
           `${c.brand} ${c.owner} ${c.code}`.toLowerCase().includes(term)
@@ -488,7 +522,7 @@ export default function SalesWorkspace() {
           ? a.date.localeCompare(b.date)
           : b.date.localeCompare(a.date)
       );
-  }, [view, orders, followUps, normalizedClients, scope, status, term, sort]);
+  }, [view, orders, followUps, normalizedClients, scope, status, term, sort, orderClientFilter]);
 
   const maxPage = Math.max(1, Math.ceil(rows.length / 5));
   const page = Math.min(current, maxPage);
@@ -498,6 +532,7 @@ export default function SalesWorkspace() {
   const go = (next) => {
     if (next === view) return;
     setView(next);
+    if (next === "Home") loadWorkspaceData();
     setQuery("");
     setCurrent(1);
     window.scrollTo(0, 0);
@@ -531,6 +566,17 @@ export default function SalesWorkspace() {
       setOverlay("Client details");
       loadClientDetail(clientObj.id);
     }
+  };
+
+  // Interim client-to-orders integration: keep the client ID as the filter key
+  // until the dedicated Order Details screen is introduced.
+  const openClientOrders = (client) => {
+    if (!client?.id) return;
+    setOrderClientFilter({ id: client.id, name: client.brand || client.name || "Client" });
+    setQuery("");
+    setCurrent(1);
+    setView("Orders");
+    window.scrollTo(0, 0);
   };
 
   const openProjectEditor = (project, clientId) => {
@@ -817,7 +863,15 @@ export default function SalesWorkspace() {
             <span className="sales-breadcrumb-muted">Sales workspace</span>
             <Icon name="chevron" size={14} />
             <span className="sales-breadcrumb-active">
-              {view === "Home" ? "Overview" : view === "AddClient" ? "Add Client & Project" : title}
+              {view === "Home"
+                ? "Overview"
+                : view === "AddClient"
+                ? "Add Client & Project"
+                : view === "More"
+                ? profileMode === "edit"
+                  ? "Edit Profile"
+                  : "Profile"
+                : title}
             </span>
           </div>
           <div className="sales-header-actions">
@@ -836,10 +890,19 @@ export default function SalesWorkspace() {
               aria-label="Sales profile"
               className="sales-profile-btn sales-tap"
             >
-              <span className="sales-avatar-circle">{userInitial}</span>
+              {profileSummary?.avatarUrl ? (
+                <img
+                  src={profileSummary.avatarUrl}
+                  alt={profileSummary.fullName || displayName}
+                  className="sales-avatar-circle"
+                  style={{ objectFit: "cover" }}
+                />
+              ) : (
+                <span className="sales-avatar-circle">{userInitial}</span>
+              )}
               <span className="sales-profile-meta">
-                <span className="sales-profile-name">{displayName}</span>
-                <span className="sales-profile-role">Sales Team</span>
+                <span className="sales-profile-name">{profileSummary?.fullName || displayName}</span>
+                <span className="sales-profile-role">{profileSummary?.designation || "Sales Team"}</span>
               </span>
             </button>
           </div>
@@ -886,6 +949,19 @@ export default function SalesWorkspace() {
 
         {view === "Home" ? (
           <div className="sales-animate-enter">
+            {dailyOverdueDates.length > 0 && (
+              <section className="sales-overdue-banner sales-overdue-dashboard" role="alert" aria-live="polite">
+                <span className="sales-overdue-icon"><Icon name="calendar" size={18} /></span>
+                <div className="sales-overdue-copy">
+                  <strong>Daily task report pending</strong>
+                  <span>Your daily task report for {new Date(dailyOverdueDates[0] + "T12:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" })} is still pending. Please submit it.</span>
+                  {dailyOverdueDates.length > 1 && <small>{dailyOverdueDates.length} overdue daily reports need your attention.</small>}
+                </div>
+                <button type="button" className="sales-overdue-action sales-tap" onClick={() => go("Tasks")}>
+                  Submit {new Date(dailyOverdueDates[0] + "T12:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short" })} Report
+                </button>
+              </section>
+            )}
             <section className="sales-hero">
               <SalesArt />
               <div style={{ position: "relative" }}>
@@ -1075,7 +1151,15 @@ export default function SalesWorkspace() {
               await loadWorkspaceData();
             }}
           />
-        ) : (
+        ) : view === "Tasks" ? (
+          <SalesDailyTasksView />
+        ) : view === "Orders" ? (
+          <SalesOrdersModule
+            TextileArt={TextileArt}
+            onWorkspaceRefresh={loadWorkspaceData}
+            onAddClient={add}
+          />
+        ) : view === "More" ? null : (
           <section key={view} className="sales-hero-sub sales-animate-enter">
             <TextileArt />
             <div style={{ position: "relative" }}>
@@ -1112,14 +1196,14 @@ export default function SalesWorkspace() {
           </section>
         )}
 
-        {(view === "Clients" || view === "Meetings" || view === "Orders") && (
+        {(view === "Clients" || view === "Meetings") && (
           <section aria-labelledby="client-list-heading" className="sales-dir-sec">
             <div className="sales-dir-head">
               <div>
                 {view !== "Clients" && (
                   <>
                     <h2 id="client-list-heading" style={{ margin: 0, fontSize: 20, lineHeight: 1.25, fontWeight: 700, letterSpacing: "-0.035em" }}>
-                      {view === "Meetings" ? "Client meetings" : "Order directory"}
+                      {view === "Meetings" ? "Client meetings" : orderClientFilter ? `Orders for ${orderClientFilter.name}` : "Order directory"}
                     </h2>
                     <p aria-live="polite" style={{ margin: "2px 0 0", fontSize: 14, color: "var(--sales-muted)" }}>
                       {rows.length}{" "}{view === "Meetings" ? (rows.length === 1 ? "record" : "records") : (rows.length === 1 ? "order" : "orders")}
@@ -1127,6 +1211,11 @@ export default function SalesWorkspace() {
                   </>
                 )}
               </div>
+              {view === "Orders" && orderClientFilter && (
+                <button type="button" className="sales-view-all sales-tap" onClick={() => setOrderClientFilter(null)}>
+                  Show all orders
+                </button>
+              )}
               {view === "Clients" && (
                 <button
                   type="button"
@@ -1184,7 +1273,7 @@ export default function SalesWorkspace() {
                   const avatar = AVATAR_TONES[i % AVATAR_TONES.length];
                   return (
                     <article key={c.id} className="sales-row">
-                      <button type="button" onClick={() => openDetails(c)} className="sales-row-main sales-tap">
+                      <button type="button" onClick={() => (view === "Clients" ? openClientOrders(c) : openDetails(c))} className="sales-row-main sales-tap" aria-label={view === "Clients" ? `View orders for ${c.brand}` : `View details for ${c.brand}`}>
                         <span className="sales-row-initials" style={{ background: avatar.bg, color: avatar.fg }}>
                           {c.initials}
                         </span>
@@ -1250,14 +1339,74 @@ export default function SalesWorkspace() {
                         <Status status={c.status} />
                       </div>
 
-                      <button
-                        type="button"
-                        aria-label={`Actions for ${c.brand}`}
-                        onClick={() => openDetails(c)}
-                        className="sales-round sales-tap sales-row-more"
-                      >
-                        <Icon name="more" size={18} />
-                      </button>
+                      <div className="sales-client-menu-wrap" data-client-menu>
+                        <button
+                          type="button"
+                          aria-label={`Actions for ${c.brand}`}
+                          aria-expanded={view === "Clients" ? openClientMenuId === c.id : undefined}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (view === "Clients") {
+                              setOpenClientMenuId((prev) => (prev === c.id ? null : c.id));
+                            } else {
+                              openDetails(c);
+                            }
+                          }}
+                          className="sales-round sales-tap sales-row-more"
+                        >
+                          <Icon name="more" size={18} />
+                        </button>
+
+                        {view === "Clients" && openClientMenuId === c.id && (
+                          <div role="menu" aria-label={`Client actions for ${c.brand}`} className="sales-client-menu">
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className="sales-client-menu-item"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenClientMenuId(null);
+                                setSelection(c);
+                                setActionError("");
+                                setOverlay("Edit client");
+                              }}
+                            >
+                              <Pencil size={16} color="#07594f" />
+                              <span>Edit Client</span>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className="sales-client-menu-item"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenClientMenuId(null);
+                                setSelection(c);
+                                setActionError("");
+                                setOverlay("Confirm deactivate");
+                              }}
+                            >
+                              <PauseCircle size={16} color="#9f6315" />
+                              <span>{c.active ? "Deactivate" : "Reactivate"}</span>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className="sales-client-menu-item is-danger"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenClientMenuId(null);
+                                setSelection(c);
+                                setActionError("");
+                                setOverlay("Confirm delete");
+                              }}
+                            >
+                              <Trash2 size={16} color="#c0352b" />
+                              <span>Delete</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </article>
                   );
                 })}
@@ -1317,18 +1466,6 @@ export default function SalesWorkspace() {
           </section>
         )}
 
-        {view === "Tasks" && (
-          <section className="sales-shell sales-card-pad" style={{ marginTop: 16 }}>
-            <h2 className="sales-card-title" style={{ fontSize: 20 }}>
-              Today’s follow-ups
-            </h2>
-            <p role="status" style={{ margin: "2px 0 8px", fontSize: 14, color: "var(--sales-muted)" }}>
-              {remainingFollowUps.length} remaining · {completedFollowUpsCount} completed
-            </p>
-            {taskRows(followUps)}
-          </section>
-        )}
-
         {view === "Projects" && (
           <section className="sales-shell sales-card-pad" style={{ marginTop: 16 }}>
             <h2 className="sales-card-title" style={{ fontSize: 20 }}>
@@ -1380,112 +1517,10 @@ export default function SalesWorkspace() {
         )}
 
         {view === "More" && (
-          <section
-            style={{
-              marginTop: 16,
-              display: "grid",
-              gap: 8,
-              gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
-            }}
-          >
-            {canAccessHr && (
-              <button
-                type="button"
-                onClick={() => router.push("/hr/dashboard")}
-                className="sales-tap"
-                style={{
-                  display: "flex",
-                  minHeight: 64,
-                  alignItems: "center",
-                  gap: 12,
-                  borderRadius: 12,
-                  border: "1px solid var(--sales-line)",
-                  background: "#ffffff",
-                  padding: "0 16px",
-                  textAlign: "left",
-                  fontWeight: 700,
-                  color: "var(--sales-ink)",
-                }}
-              >
-                <Icon name="grid" /> HR workspace{" "}
-                <span style={{ marginLeft: "auto" }}>
-                  <Icon name="chevron" />
-                </span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setOverlay("Profile")}
-              className="sales-tap"
-              style={{
-                display: "flex",
-                minHeight: 64,
-                alignItems: "center",
-                gap: 12,
-                borderRadius: 12,
-                border: "1px solid var(--sales-line)",
-                background: "#ffffff",
-                padding: "0 16px",
-                textAlign: "left",
-                fontWeight: 700,
-                color: "var(--sales-ink)",
-              }}
-            >
-              <Icon name="user" /> Sales profile{" "}
-              <span style={{ marginLeft: "auto" }}>
-                <Icon name="chevron" />
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => go("Meetings")}
-              className="sales-tap"
-              style={{
-                display: "flex",
-                minHeight: 64,
-                alignItems: "center",
-                gap: 12,
-                borderRadius: 12,
-                border: "1px solid var(--sales-line)",
-                background: "#ffffff",
-                padding: "0 16px",
-                textAlign: "left",
-                fontWeight: 700,
-                color: "var(--sales-ink)",
-              }}
-            >
-              <Icon name="calendar" /> Client meetings{" "}
-              <span style={{ marginLeft: "auto" }}>
-                <Icon name="chevron" />
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                await signOut();
-                router.replace("/");
-              }}
-              className="sales-tap"
-              style={{
-                display: "flex",
-                minHeight: 64,
-                alignItems: "center",
-                gap: 12,
-                borderRadius: 12,
-                border: "1px solid #f0c9c6",
-                background: "#ffffff",
-                padding: "0 16px",
-                textAlign: "left",
-                fontWeight: 700,
-                color: "#a12d28",
-              }}
-            >
-              <Icon name="arrow" /> Log out{" "}
-              <span style={{ marginLeft: "auto" }}>
-                <Icon name="chevron" />
-              </span>
-            </button>
-          </section>
+          <SalesProfileModule
+            onProfileUpdated={setProfileSummary}
+            onModeChange={setProfileMode}
+          />
         )}
 
         <p aria-live="polite" style={{ marginTop: 8, fontSize: 14, color: "var(--sales-muted)" }}>
@@ -1509,7 +1544,19 @@ export default function SalesWorkspace() {
       </nav>
 
       {overlay && (
-        <Dialog title={overlay === "Filter" ? "Filter clients" : overlay} close={() => setOverlay(null)}>
+        <Dialog
+          title={
+            overlay === "Filter"
+              ? "Filter clients"
+              : overlay === "Confirm deactivate" || overlay === "Confirm delete"
+              ? ""
+              : overlay
+          }
+          close={() => {
+            setActionError("");
+            setOverlay(null);
+          }}
+        >
           {overlay === "Filter" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               <label style={{ display: "block", fontSize: 14, fontWeight: 700 }}>
@@ -1670,7 +1717,7 @@ export default function SalesWorkspace() {
                 Active client
               </label>
               <button className="sales-primary sales-tap" type="submit" disabled={saving}>
-                {saving ? "Saving..." : overlay === "Edit client" ? "Save changes" : "Add client"}
+                {saving ? "Saving..." : overlay === "Edit client" ? "Update Client" : "Add client"}
               </button>
             </form>
           )}
@@ -1719,9 +1766,37 @@ export default function SalesWorkspace() {
                   </dd>
                 </div>
                 <div>
-                  <dt style={{ fontWeight: 700, marginBottom: 2 }}>Status</dt>
-                  <dd style={{ margin: 0 }}>
-                    <Status status={selection.active ? "ACTIVE" : "Pending"} />
+                  <dt style={{ fontWeight: 700, marginBottom: 2 }}>Work status</dt>
+                  <dd style={{ margin: 0, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8 }}>
+                    <Status status={selection.status || "Pending"} />
+                    <button
+                      type="button"
+                      className="sales-tap"
+                      disabled={saving}
+                      onClick={async () => {
+                        const nextStatus = selection.status === "Completed" ? "PENDING" : "COMPLETED";
+                        setSaving(true);
+                        try {
+                          const updatedClient = await apiFetch(`/sales/clients/${selection.id}`, {
+                            method: "PATCH",
+                            body: JSON.stringify({ workflowStatus: nextStatus }),
+                          });
+                          setSelection((current) => current?.id === selection.id
+                            ? { ...current, ...updatedClient, status: nextStatus === "COMPLETED" ? "Completed" : "Pending" }
+                            : current);
+                          await loadWorkspaceData();
+                          await loadClientDetail(selection.id);
+                          setNotice(`${selection.brand} marked ${nextStatus === "COMPLETED" ? "Completed" : "Pending"}.`);
+                        } catch (err) {
+                          setError(err?.message || "Unable to update client work status.");
+                        } finally {
+                          setSaving(false);
+                        }
+                      }}
+                      style={{ border: "1px solid var(--sales-line)", background: "#ffffff", borderRadius: 8, padding: "6px 10px", fontSize: 12, fontWeight: 700, color: "#07594f" }}
+                    >
+                      {selection.status === "Completed" ? "Mark as Pending" : "Mark as Completed"}
+                    </button>
                   </dd>
                 </div>
                 <div>
@@ -1904,6 +1979,105 @@ export default function SalesWorkspace() {
                   }}
                 >
                   {selection.active ? "Deactivate" : "Reactivate"}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {overlay === "Confirm deactivate" && selection && (
+            <div className="sales-confirm-body">
+              <span className="sales-confirm-badge" style={{ background: "#fdf0d5", color: "#9f6315" }}>
+                <PauseCircle size={26} />
+              </span>
+              <h3 style={{ margin: 0, fontSize: 19, fontWeight: 700 }}>
+                {selection.active ? "Deactivate Client?" : "Reactivate Client?"}
+              </h3>
+              <p style={{ margin: 0, fontSize: 14, color: "var(--sales-muted)", lineHeight: 1.45 }}>
+                {selection.active
+                  ? "The client will be marked as inactive. You can reactivate it later."
+                  : "The client will be marked as active again."}
+              </p>
+              {actionError && (
+                <p style={{ margin: 0, fontSize: 13, color: "#a12d28" }}>{actionError}</p>
+              )}
+              <div className="sales-confirm-actions">
+                <button
+                  type="button"
+                  onClick={() => setOverlay(null)}
+                  className="sales-confirm-cancel sales-tap"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={async () => {
+                    setSaving(true);
+                    setActionError("");
+                    try {
+                      await apiFetch(`/sales/clients/${selection.id}`, {
+                        method: "PATCH",
+                        body: JSON.stringify({ isActive: !selection.active }),
+                      });
+                      setNotice(`${selection.brand} ${selection.active ? "deactivated" : "reactivated"}.`);
+                      setOverlay(null);
+                      await loadWorkspaceData();
+                    } catch (err) {
+                      setActionError(err?.message || "Unable to update client status.");
+                    } finally {
+                      setSaving(false);
+                    }
+                  }}
+                  className={selection.active ? "sales-confirm-amber sales-tap" : "sales-primary sales-tap"}
+                >
+                  {saving ? "Updating..." : selection.active ? "Deactivate" : "Reactivate"}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {overlay === "Confirm delete" && selection && (
+            <div className="sales-confirm-body">
+              <span className="sales-confirm-badge" style={{ background: "#fdeaea", color: "#c02822" }}>
+                <Trash2 size={24} />
+              </span>
+              <h3 style={{ margin: 0, fontSize: 19, fontWeight: 700 }}>Delete Client?</h3>
+              <p style={{ margin: 0, fontSize: 14, color: "var(--sales-muted)", lineHeight: 1.45 }}>
+                This action will permanently delete the client and all its data. This cannot be undone.
+              </p>
+              {actionError && (
+                <p style={{ margin: 0, fontSize: 13, color: "#a12d28", lineHeight: 1.4 }}>{actionError}</p>
+              )}
+              <div className="sales-confirm-actions">
+                <button
+                  type="button"
+                  onClick={() => setOverlay(null)}
+                  className="sales-confirm-cancel sales-tap"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={async () => {
+                    setSaving(true);
+                    setActionError("");
+                    try {
+                      await apiFetch(`/sales/clients/${selection.id}`, {
+                        method: "DELETE",
+                      });
+                      setNotice(`${selection.brand} permanently deleted.`);
+                      setOverlay(null);
+                      await loadWorkspaceData();
+                    } catch (err) {
+                      setActionError(err?.message || "Unable to delete client.");
+                    } finally {
+                      setSaving(false);
+                    }
+                  }}
+                  className="sales-confirm-red sales-tap"
+                >
+                  {saving ? "Deleting..." : "Delete"}
                 </button>
               </div>
             </div>

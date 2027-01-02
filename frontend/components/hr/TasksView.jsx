@@ -90,6 +90,7 @@ export default function TasksView({ view = "today", employeeId = null }) {
   const [datePickerOpen, setDatePickerOpen] = useState(false);
 
   const [showSubmitModal, setShowSubmitModal] = useState(false);
+  const [selectedSalesLog, setSelectedSalesLog] = useState(null);
   const [workDateMenuOpen, setWorkDateMenuOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitForm, setSubmitForm] = useState({
@@ -143,12 +144,42 @@ export default function TasksView({ view = "today", employeeId = null }) {
       }
       params.set("sort", sortOrder);
 
-      const [reps, depts] = await Promise.all([
+      const [reps, depts, salesLogsRes] = await Promise.all([
         apiFetch(`/hr/work-reports?${params.toString()}`),
-        apiFetch("/hr/departments")
+        apiFetch("/hr/departments"),
+        apiFetch(`/hr/sales-daily-work-logs?${params.toString()}`).catch(() => ({ items: [] }))
       ]);
-      setReports(Array.isArray(reps) ? reps : []);
-      setDepartments(Array.isArray(depts) ? depts : []);
+
+      const deptList = Array.isArray(depts) ? depts : [];
+      const salesDept = deptList.find((d) => String(d.code || "").toUpperCase() === "SALES" || String(d.name || "").trim().toLowerCase() === "sales");
+      const includeSalesLogs =
+        (appliedDepartmentIds.length === 0 && !selectedDepartmentId) ||
+        (salesDept && (appliedDepartmentIds.includes(salesDept.id) || selectedDepartmentId === salesDept.id));
+
+      const normalizedSalesLogs = includeSalesLogs
+        ? (Array.isArray(salesLogsRes?.items) ? salesLogsRes.items : []).map((log) => ({
+            id: log.id,
+            reportDate: log.workDate,
+            summary: log.description,
+            createdAt: log.createdAt,
+            updatedAt: log.updatedAt,
+            employee: log.employee,
+            isSalesWorkLog: true
+          }))
+        : [];
+
+      const merged = [...(Array.isArray(reps) ? reps : []), ...normalizedSalesLogs].sort((a, b) => {
+        const da = String(a.reportDate || "").slice(0, 10);
+        const db = String(b.reportDate || "").slice(0, 10);
+        const cmp = sortOrder === "oldest" ? da.localeCompare(db) : db.localeCompare(da);
+        if (cmp !== 0) return cmp;
+        const ta = new Date(a.updatedAt || a.createdAt || 0).getTime();
+        const tb = new Date(b.updatedAt || b.createdAt || 0).getTime();
+        return sortOrder === "oldest" ? ta - tb : tb - ta;
+      });
+
+      setReports(merged);
+      setDepartments(deptList);
     } catch (err) {
       setError(err.message || "Unable to load daily work entries.");
     } finally {
@@ -202,7 +233,7 @@ export default function TasksView({ view = "today", employeeId = null }) {
   }
 
   function handleDateChange(nextDate) {
-    if (!nextDate || ![todayIso(), yesterdayIso()].includes(nextDate)) return;
+    if (!nextDate) return;
     setSelectedDate(nextDate);
   }
 
@@ -505,8 +536,8 @@ export default function TasksView({ view = "today", employeeId = null }) {
               const dateStr = formatDisplayDate(report.reportDate);
               const timeStr = formatDisplayTime(report.updatedAt || report.createdAt);
 
-              return (
-                <Link href={`/hr/tasks/${report.id}`} className="dt-card" key={report.id}>
+              const cardInner = (
+                <>
                   <div className="dt-card-employee">
                     <span className="dt-avatar">{initials(empName)}</span>
                     <div className="dt-employee-meta">
@@ -539,12 +570,110 @@ export default function TasksView({ view = "today", employeeId = null }) {
                     </div>
                     <ChevronRight size={18} className="dt-card-chevron-desktop" />
                   </div>
+                </>
+              );
+
+              if (report.isSalesWorkLog) {
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSalesLog(report)}
+                    className="dt-card"
+                    key={`sales-${report.id}`}
+                    style={{ width: "100%", textAlign: "left", cursor: "pointer" }}
+                  >
+                    {cardInner}
+                  </button>
+                );
+              }
+
+              return (
+                <Link href={`/hr/tasks/${report.id}`} className="dt-card" key={report.id}>
+                  {cardInner}
                 </Link>
               );
             })}
           </div>
         )}
       </div>
+
+      {/* Read-only Sales Daily Work Log Modal for HR */}
+      {selectedSalesLog && (
+        <div
+          className="dt-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Sales Daily Work Log Details"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedSalesLog(null);
+          }}
+        >
+          <div className="dt-modal">
+            <div className="dt-modal-head">
+              <h3>Sales Daily Work Entry</h3>
+              <button
+                type="button"
+                className="leave-popover-close"
+                onClick={() => setSelectedSalesLog(null)}
+                aria-label="Close"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="dt-modal-form" style={{ gap: 12 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, fontSize: 13.5 }}>
+                <div>
+                  <strong style={{ display: "block", color: "#516862", fontSize: 12 }}>Employee</strong>
+                  <span>{selectedSalesLog.employee?.fullName || "—"}</span>
+                </div>
+                <div>
+                  <strong style={{ display: "block", color: "#516862", fontSize: 12 }}>Employee ID</strong>
+                  <span>{selectedSalesLog.employee?.employeeCode || "—"}</span>
+                </div>
+                <div>
+                  <strong style={{ display: "block", color: "#516862", fontSize: 12 }}>Department</strong>
+                  <span>{formatDepartmentLabel(selectedSalesLog.employee?.department?.name || "Sales")}</span>
+                </div>
+                <div>
+                  <strong style={{ display: "block", color: "#516862", fontSize: 12 }}>Task Date</strong>
+                  <span>{formatDisplayDate(selectedSalesLog.reportDate)}</span>
+                </div>
+              </div>
+              <div>
+                <strong style={{ display: "block", color: "#516862", fontSize: 12, marginBottom: 4 }}>
+                  Task Description
+                </strong>
+                <p
+                  style={{
+                    margin: 0,
+                    borderRadius: 10,
+                    background: "#f4f8f6",
+                    padding: 12,
+                    fontSize: 14,
+                    lineHeight: 1.5,
+                    whiteSpace: "pre-wrap",
+                  }}
+                >
+                  {selectedSalesLog.summary}
+                </p>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, color: "#516862" }}>
+                <span>
+                  Submitted: {formatDisplayDate(selectedSalesLog.createdAt)} {formatDisplayTime(selectedSalesLog.createdAt)}
+                </span>
+                <span>
+                  Updated: {formatDisplayDate(selectedSalesLog.updatedAt)} {formatDisplayTime(selectedSalesLog.updatedAt)}
+                </span>
+              </div>
+              <div className="dt-modal-actions">
+                <button type="button" className="hr-btn-secondary" onClick={() => setSelectedSalesLog(null)}>
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Submit Daily Work Modal */}
       {showSubmitModal && (

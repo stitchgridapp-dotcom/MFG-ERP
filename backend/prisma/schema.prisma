@@ -61,6 +61,11 @@ enum RecordStatus {
   CANCELLED
 }
 
+enum ClientWorkflowStatus {
+  PENDING
+  COMPLETED
+}
+
 model User {
   id                  String            @id @default(uuid()) @db.Uuid
   email               String            @unique
@@ -183,6 +188,7 @@ model Employee {
   feedbacks           EmployeeFeedback[]
   resignations        ResignationRequest[]
   exitHistory         EmployeeExitHistory[]
+  salesDailyWorkLogs  SalesDailyWorkLog[]
   joinDate            DateTime?
   status              EmployeeStatus              @default(ACTIVE)
   createdAt           DateTime                    @default(now())
@@ -281,6 +287,21 @@ model DailyReport {
   @@index([reportDate])
 }
 
+model SalesDailyWorkLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  employeeId  String   @db.Uuid
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  workDate    DateTime @db.Date
+  description String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([employeeId])
+  @@index([workDate])
+  @@index([employeeId, workDate])
+  @@map("sales_daily_work_logs")
+}
+
 model ApprovalRequest {
   id            String         @id @default(uuid()) @db.Uuid
   entityType    String
@@ -330,7 +351,7 @@ model Notification {
 }
 
 model Client {
-  id               String          @id @default(uuid()) @db.Uuid
+  id               String               @id @default(uuid()) @db.Uuid
   name             String
   contactPerson    String?
   email            String?
@@ -341,50 +362,72 @@ model Client {
   shippingAddress  String?
   pinCode          String?
   notes            String?
-  isActive         Boolean         @default(true)
-  assignedToId    String?         @db.Uuid
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
-  salesOrders     SalesOrder[]
-  invoices        Invoice[]
-  projects        SalesProject[]
-  enquiries       SalesEnquiry[]
-  followUps       SalesFollowUp[]
+  isActive         Boolean              @default(true)
+  workflowStatus   ClientWorkflowStatus @default(PENDING)
+  assignedToId     String?              @db.Uuid
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  salesOrders      SalesOrder[]
+  invoices         Invoice[]
+  projects         SalesProject[]
+  enquiries        SalesEnquiry[]
+  followUps        SalesFollowUp[]
 
   @@index([name])
   @@index([assignedToId])
 }
 
 model SalesProject {
-  id              String         @id @default(uuid()) @db.Uuid
-  projectCode     String         @unique
+  id              String              @id @default(uuid()) @db.Uuid
+  projectCode     String              @unique
   name            String
   category        String?
   productType     String?
-  gstPercent      Decimal?       @db.Decimal(5, 2)
-  subtotal        Decimal?       @db.Decimal(14, 2)
-  gstAmount       Decimal?       @db.Decimal(14, 2)
-  grandTotal      Decimal?       @db.Decimal(14, 2)
-  paymentReceived Decimal?       @db.Decimal(14, 2)
-  paymentPending  Decimal?       @db.Decimal(14, 2)
+  gstPercent      Decimal?            @db.Decimal(5, 2)
+  subtotal        Decimal?            @db.Decimal(14, 2)
+  gstAmount       Decimal?            @db.Decimal(14, 2)
+  grandTotal      Decimal?            @db.Decimal(14, 2)
+  paymentReceived Decimal?            @db.Decimal(14, 2)
+  paymentPending  Decimal?            @db.Decimal(14, 2)
   paymentMode     String?
   deliveryDate    DateTime?
   deliveryAddress String?
   receiptPath     String?
   receiptName     String?
-  clientId        String         @db.Uuid
-  client          Client         @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  status          RecordStatus   @default(ACTIVE)
-  assignedToId    String?        @db.Uuid
-  createdById     String?        @db.Uuid
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
+  clientId        String              @db.Uuid
+  client          Client              @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  status          RecordStatus        @default(ACTIVE)
+  assignedToId    String?             @db.Uuid
+  createdById     String?             @db.Uuid
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
   orders          SalesOrder[]
   enquiries       SalesEnquiry[]
+  stages          SalesProjectStage[]
 
   @@index([clientId, status])
   @@index([assignedToId])
   @@map("sales_projects")
+}
+
+model SalesProjectStage {
+  id              String       @id @default(uuid()) @db.Uuid
+  projectId       String       @db.Uuid
+  project         SalesProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  stageKey        String
+  stageLabel      String
+  sortOrder       Int
+  status          String       @default("PENDING")
+  progressPercent Int          @default(0)
+  completedAt     DateTime?
+  notes           String?
+  updatedById     String?      @db.Uuid
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@unique([projectId, stageKey])
+  @@index([projectId, sortOrder])
+  @@map("sales_project_stages")
 }
 
 model SalesEnquiry {
@@ -439,6 +482,7 @@ model SalesOrder {
   status             RecordStatus        @default(DRAFT)
   deliveryAddress    String?
   expectedDelivery   DateTime?
+  notes              String?
   createdById        String              @db.Uuid
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt

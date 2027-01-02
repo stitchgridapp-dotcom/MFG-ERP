@@ -419,5 +419,107 @@ module.exports = {
   listNotifications,
   markAllNotificationsRead,
   listSettings,
-  upsertSetting
+  upsertSetting,
+  listSalesDailyWorkLogsForHr,
+  getSalesDailyWorkLogDetailForHr
 };
+
+async function listSalesDailyWorkLogsForHr(auth, query = {}) {
+  const canViewAll =
+    isHrAdmin(auth) ||
+    auth.permissions.includes('hr.tasks.view') ||
+    auth.permissions.includes('hr.tasks.review') ||
+    auth.permissions.includes('hr.tasks.manage');
+  if (!canViewAll) {
+    throw fail('Insufficient permission to view Sales daily work logs.', 403);
+  }
+
+  const rawPage = Number(query.page);
+  const rawSize = Number(query.pageSize);
+  const page = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+  const pageSize = Number.isSafeInteger(rawSize) && rawSize > 0 ? Math.min(rawSize, 250) : 100;
+
+  const where = {};
+  if (query.employeeId) where.employeeId = String(query.employeeId);
+
+  if (query.date) {
+    where.workDate = new Date(`${String(query.date).slice(0, 10)}T00:00:00.000Z`);
+  } else if (query.from || query.to) {
+    where.workDate = {};
+    if (query.from) where.workDate.gte = new Date(`${String(query.from).slice(0, 10)}T00:00:00.000Z`);
+    if (query.to) where.workDate.lte = new Date(`${String(query.to).slice(0, 10)}T00:00:00.000Z`);
+  }
+
+  if (query.search && String(query.search).trim()) {
+    const q = String(query.search).trim();
+    where.OR = [
+      { description: { contains: q, mode: 'insensitive' } },
+      { employee: { fullName: { contains: q, mode: 'insensitive' } } },
+      { employee: { employeeCode: { contains: q, mode: 'insensitive' } } }
+    ];
+  }
+
+  const sortOrder = String(query.sort || '').toLowerCase() === 'oldest' ? 'asc' : 'desc';
+
+  const [items, total] = await prisma.$transaction([
+    prisma.salesDailyWorkLog.findMany({
+      where,
+      include: {
+        employee: {
+          select: {
+            id: true,
+            employeeCode: true,
+            fullName: true,
+            designation: true,
+            designationRef: { select: { id: true, title: true } },
+            department: { select: { id: true, code: true, name: true } }
+          }
+        }
+      },
+      orderBy: [{ workDate: sortOrder }, { createdAt: sortOrder }],
+      skip: (page - 1) * pageSize,
+      take: pageSize
+    }),
+    prisma.salesDailyWorkLog.count({ where })
+  ]);
+
+  return clean({
+    items,
+    pagination: {
+      page,
+      pageSize,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / pageSize))
+    }
+  });
+}
+
+async function getSalesDailyWorkLogDetailForHr(auth, id) {
+  const canViewAll =
+    isHrAdmin(auth) ||
+    auth.permissions.includes('hr.tasks.view') ||
+    auth.permissions.includes('hr.tasks.review') ||
+    auth.permissions.includes('hr.tasks.manage');
+  if (!canViewAll) {
+    throw fail('Insufficient permission to view Sales daily work log.', 403);
+  }
+
+  const log = await prisma.salesDailyWorkLog.findUnique({
+    where: { id },
+    include: {
+      employee: {
+        select: {
+          id: true,
+          employeeCode: true,
+          fullName: true,
+          email: true,
+          designation: true,
+          designationRef: { select: { id: true, title: true } },
+          department: { select: { id: true, code: true, name: true } }
+        }
+      }
+    }
+  });
+  if (!log) throw fail('Sales daily work log not found.', 404);
+  return clean(log);
+}

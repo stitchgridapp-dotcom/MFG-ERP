@@ -355,6 +355,14 @@ router.post('/work-reports/:reportId/request-update', requireAnyPermission('hr.t
   res.json({ success: true, data: await tasksReportsSvc.reviewWorkReport(req.auth, s.uuid.parse(req.params.reportId), 'UPDATE_REQUESTED', remarks, req) });
 }));
 
+// --- Sales Daily Work Logs (Read-only for HR) ---
+router.get('/sales-daily-work-logs', requireAnyPermission('hr.tasks.view', 'hr.tasks.review', 'tasks.read'), wrap(async (req, res) => {
+  res.json({ success: true, data: await tasksReportsSvc.listSalesDailyWorkLogsForHr(req.auth, req.query) });
+}));
+router.get('/sales-daily-work-logs/:id', requireAnyPermission('hr.tasks.view', 'hr.tasks.review', 'tasks.read'), wrap(async (req, res) => {
+  res.json({ success: true, data: await tasksReportsSvc.getSalesDailyWorkLogDetailForHr(req.auth, s.uuid.parse(req.params.id)) });
+}));
+
 // --- Reports, Notifications, Settings ---
 router.get('/reports/:kind', requireAnyPermission('hr.reports.view', 'reports.read'), wrap(async (req, res) => {
   res.json({ success: true, data: await tasksReportsSvc.getHrReport(req.params.kind, req.query) });
